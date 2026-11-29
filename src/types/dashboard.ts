@@ -294,6 +294,15 @@ export interface StorePerformance {
   storeLeaderboard?: Array<Record<string, unknown>>
 }
 
+export interface ProductionHistoryItem {
+  id: string
+  periodId: string
+  year: number
+  month: number
+  productionQty: number
+  notes?: string | null
+}
+
 export interface MainDashboardResponse {
   filters?: {
     year: number
@@ -311,4 +320,5 @@ export interface MainDashboardResponse {
   industrialAndSp?: IndustrialAndSp
   compliance?: CompliancePermits
   attendanceHistory?: AttendanceAggregateItem[]
+  productionHistory?: ProductionHistoryItem[]
 }
