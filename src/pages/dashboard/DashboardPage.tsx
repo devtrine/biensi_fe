@@ -207,6 +207,8 @@ export const DashboardPage: React.FC = () => {
       (dashboardResponse.summary?.attendanceByScope?.hq?.totalEmployees || 0) +
       (dashboardResponse.summary?.attendanceByScope?.store?.totalEmployees || 0)
     const sales = dashboardResponse.summary?.productivity?.totalSales || 0
+    const prodQty =
+      dashboardResponse.summary?.productivity?.productionProductivity?.productionQty || 0
     const sp =
       spYearFilter === "ALL"
         ? dashboardResponse.industrialAndSp?.byYear?.find(
@@ -221,7 +223,7 @@ export const DashboardPage: React.FC = () => {
       dashboardResponse.turnoverAndRetention?.overview?.kpi?.monthlyTurnover ||
       (dashboardResponse.turnoverAndRetention as any)?.overview?.kpi?.totalYtd ||
       0
-    return hc > 0 || attCount > 0 || sales > 0 || sp > 0 || comp > 0 || turnover > 0
+    return hc > 0 || attCount > 0 || sales > 0 || prodQty > 0 || sp > 0 || comp > 0 || turnover > 0
   }, [dashboardResponse, selectedYear, spYearFilter])
 
   const { data: divisionsData } = useDivisions()

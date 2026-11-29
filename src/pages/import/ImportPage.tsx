@@ -40,6 +40,7 @@ import { downloadExcelTemplate } from "../../services/template.service"
 import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
 import { AccessDeniedCard } from "../../components/ui/AccessDeniedCard"
+import { ProductionRecordsPanel } from "../../components/import/ProductionRecordsPanel"
 
 const MONTH_NAMES_ID = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -60,6 +61,10 @@ export const ImportPage: React.FC = () => {
   const canAccessImport =
     hasPermission(currentUser, "import", "create") ||
     hasPermission(currentUser, "import", "view")
+  const canViewProduction = hasPermission(currentUser, "productivity", "view")
+  const canCreateProduction = hasPermission(currentUser, "productivity", "create")
+  const canEditProduction = hasPermission(currentUser, "productivity", "edit")
+  const canDeleteProduction = hasPermission(currentUser, "productivity", "delete")
 
   const [selectedModuleKey, setSelectedModuleKey] = usePersistedState<string>(
     "biensi:filter:import:module",
@@ -722,10 +727,16 @@ export const ImportPage: React.FC = () => {
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
                         mod.periodMode === "STRICT_SINGLE"
                           ? "bg-rose-50/70 text-rose-700/85 border-rose-200/70"
-                          : "bg-slate-100 text-slate-600 border-slate-200/80"
+                          : mod.periodMode === "MULTI_DIRECT"
+                            ? "bg-emerald-50/70 text-emerald-700/85 border-emerald-200/70"
+                            : "bg-slate-100 text-slate-600 border-slate-200/80"
                       }`}
                     >
-                      {mod.periodMode === "STRICT_SINGLE" ? "1 Bulan" : "Multi-Bulan"}
+                      {mod.periodMode === "STRICT_SINGLE"
+                        ? "1 Bulan"
+                        : mod.periodMode === "MULTI_DIRECT"
+                          ? "Multi-Tahun"
+                          : "Multi-Bulan"}
                     </span>
                     {isSelected && <Check className="w-4 h-4 text-slate-800" />}
                   </div>
@@ -908,6 +919,15 @@ export const ImportPage: React.FC = () => {
           })}
         </div>
       </div>
+
+      {selectedModuleKey === "production" && canViewProduction && (
+        <ProductionRecordsPanel
+          year={statusYear}
+          canCreate={canCreateProduction}
+          canEdit={canEditProduction}
+          canDelete={canDeleteProduction}
+        />
+      )}
 
       {/* Tahap 1 & Tahap 2: Upload Dropzone, Pre-Check, & Konfirmasi User */}
       {!isSuccess && !isError && (

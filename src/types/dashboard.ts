@@ -23,6 +23,9 @@ export interface ProductionProductivity {
   ratioDecimal: number
   targetDecimal: number
   isTargetAchieved: boolean
+  productionQty?: number
+  outputPerProductionEmployee?: number
+  outputPerTotalEmployee?: number
 }
 
 export interface Productivity {
@@ -269,6 +272,28 @@ export interface DashboardSummary {
   industrialAndSp?: IndustrialAndSp
 }
 
+export interface StorePerformanceOverview {
+  totalSales: number
+  targetAchievement: string
+  retailAssociates: number
+  totalEmployees?: number
+  revenuePerFte: number
+  totalLabourCost?: number
+  salesToLabourCostRatio?: number
+  labourCostRatio?: string
+}
+
+export interface StorePerformance {
+  overview?: StorePerformanceOverview
+  regionalComparison?: Record<string, unknown>
+  costRatioByStoreType?: {
+    familyStore?: string
+    showroom?: string
+    counter?: string
+  }
+  storeLeaderboard?: Array<Record<string, unknown>>
+}
+
 export interface MainDashboardResponse {
   filters?: {
     year: number
@@ -277,8 +302,12 @@ export interface MainDashboardResponse {
   }
   availableYears?: number[]
   summary: DashboardSummary
-  storePerformance?: any
-  turnoverAndRetention?: any
+  storePerformance?: StorePerformance
+  turnoverAndRetention?: {
+    overview?: TurnoverOverview
+    contractWatch?: unknown
+    [key: string]: unknown
+  }
   industrialAndSp?: IndustrialAndSp
   compliance?: CompliancePermits
   attendanceHistory?: AttendanceAggregateItem[]

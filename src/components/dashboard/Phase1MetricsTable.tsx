@@ -9,6 +9,10 @@ import {
   Info,
   AlertTriangle
 } from 'lucide-react';
+import {
+  resolveProductionMetrics,
+  resolveProductivityMetrics,
+} from '../../lib/productivity';
 
 interface Phase1MetricsTableProps {
   selectedYear: string;
@@ -78,6 +82,8 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
     const corp = scopeData?.corporate || {};
     const hq = scopeData?.hq || {};
     const store = scopeData?.store || {};
+    const resolvedProd = resolveProductivityMetrics(dashboardData, selectedScope);
+    const resolvedProduction = resolveProductionMetrics(dashboardData);
 
     const turnoverScope = dashboardData?.turnoverAndRetention?.overview?.scopeBreakdown;
     const expiringByScope = dashboardData?.turnoverAndRetention?.contractWatch?.expiringByScope;
@@ -617,32 +623,34 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
       }
 
       if (m.no === 31) {
-        const ratio = apiProd?.labourCostRatio || '0%';
-        const hRatio = hq?.productivity?.labourCostRatio || '0%';
-        const sRatio = store?.productivity?.labourCostRatio || '0%';
+        const cRatio = resolvedProd.corporate.labourCostRatioPct;
+        const hRatio = resolvedProd.hq.labourCostRatioPct;
+        const sRatio = resolvedProd.store.labourCostRatioPct;
         return {
           ...m,
-          totalCorporate: ratio ? parseFloat(ratio) : 0,
-          hq: hRatio ? parseFloat(hRatio) : 0,
-          store: sRatio ? parseFloat(sRatio) : 0,
-          formattedCorporate: ratio !== '0%' ? `${parseFloat(ratio).toFixed(2)}% (< 10%)` : '-',
-          formattedHQ: hRatio !== '0%' ? `${parseFloat(hRatio).toFixed(2)}% (HO vs Sales)` : '< 6.0%',
-          formattedStore: sRatio !== '0%' ? `${parseFloat(sRatio).toFixed(2)}% (Store vs Sales)` : '< 8.5%',
+          totalCorporate: cRatio,
+          hq: hRatio,
+          store: sRatio,
+          formattedCorporate: cRatio > 0 ? `${cRatio.toFixed(2)}% (< 10%)` : '-',
+          formattedHQ: hRatio > 0 ? `${hRatio.toFixed(2)}% (HO vs Sales)` : '< 6.0%',
+          formattedStore: sRatio > 0 ? `${sRatio.toFixed(2)}% (Store vs Sales)` : '< 8.5%',
           status: 'optimal',
           statusLabel: 'Optimal',
         };
       }
 
       if (m.no === 32) {
-        const rev = apiProd?.revenuePerFte || 0;
+        const rev = resolvedProd.corporate.revenuePerFte;
         const sCount = store?.headcount || apiDemo?.storeHeadcount || 1;
-        const sRev = apiProd?.totalSales && sCount > 0 ? Math.round(apiProd.totalSales / sCount) : 0;
+        const sRev = resolvedProd.store.revenuePerFte > 0
+          ? resolvedProd.store.revenuePerFte
+          : (resolvedProd.totalSales > 0 && sCount > 0 ? Math.round(resolvedProd.totalSales / sCount) : 0);
         return {
           ...m,
-          totalCorporate: rev ? parseFloat(rev) : 0,
+          totalCorporate: rev,
           hq: 0,
           store: sRev,
-          formattedCorporate: rev && parseFloat(rev) > 0 ? `Rp ${(parseFloat(rev) / 1e6).toFixed(2)} Jt / FTE` : '-',
+          formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(2)} Jt / FTE` : '-',
           formattedHQ: 'Support Non-Direct Sales',
           formattedStore: sRev > 0 ? `Rp ${(sRev / 1e6).toFixed(2)} Jt / Store Assoc` : '-',
           status: 'optimal',
@@ -651,18 +659,15 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
       }
 
       if (m.no === 33) {
-        const mult = apiProd?.payrollMultiplier || 0;
-        const hAct = hq?.productivity?.actualCost || 0;
-        const sAct = store?.productivity?.actualCost || 0;
-        const sales = apiProd?.totalSales || 0;
-        const hMult = hAct > 0 && sales > 0 ? Number((sales / hAct).toFixed(2)) : mult;
-        const sMult = sAct > 0 && sales > 0 ? Number((sales / sAct).toFixed(2)) : mult;
+        const mult = resolvedProd.corporate.payrollMultiplier;
+        const hMult = resolvedProd.hq.payrollMultiplier > 0 ? resolvedProd.hq.payrollMultiplier : mult;
+        const sMult = resolvedProd.store.payrollMultiplier > 0 ? resolvedProd.store.payrollMultiplier : mult;
         return {
           ...m,
-          totalCorporate: mult ? parseFloat(mult) : 0,
+          totalCorporate: mult,
           hq: hMult,
           store: sMult,
-          formattedCorporate: mult ? `${parseFloat(mult).toFixed(2)}x Sales/Gaji` : '-',
+          formattedCorporate: mult > 0 ? `${mult.toFixed(2)}x Sales/Gaji` : '-',
           formattedHQ: hMult > 0 ? `${hMult.toFixed(2)}x Multiplier HO` : '-',
           formattedStore: sMult > 0 ? `${sMult.toFixed(2)}x Multiplier Store` : '-',
           status: 'optimal',
@@ -671,51 +676,59 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
       }
 
       if (m.no === 34) {
-        const prodProd = apiProd?.productionProductivity;
-        const supplyChainDiv = (apiProd?.costByDivision || []).find(
-          (d: any) => (d.name || '').toUpperCase().includes('SUPPLY CHAIN')
-        );
-        const prodCount = prodProd?.productionHeadcount ?? supplyChainDiv?.headcount ?? 0;
-        const totalCorp = corp.headcount || apiDemo?.totalHeadcount || prodProd?.totalHeadcount || 0;
+        const prodCount = resolvedProduction.productionHeadcount;
         const totalHq = hq.headcount || apiDemo?.hqHeadcount || 0;
-
-        const corpRatio = prodProd && prodProd.ratioText !== 'Ratio 0 : 0'
-          ? prodProd.ratioText
-          : (totalCorp > 0 && prodCount > 0 ? `Ratio 1 : ${Math.round(totalCorp / prodCount)}` : (apiProd?.cmtRatio || '-'));
         const hqRatio = totalHq > 0 && prodCount > 0
           ? `Ratio 1 : ${Math.round(totalHq / prodCount)}`
-          : corpRatio;
+          : resolvedProduction.ratioText;
 
-        const ratioDec = prodProd?.ratioDecimal != null && prodProd.ratioDecimal > 0
-          ? prodProd.ratioDecimal
-          : (totalCorp > 0 && prodCount > 0 ? Number((prodCount / totalCorp).toFixed(2)) : 0);
+        const hasRatioData = prodCount > 0 || (resolvedProduction.ratioText !== '-' && resolvedProduction.ratioText !== 'Ratio 0 : 0');
+        const hasAnyData = resolvedProduction.hasProductionData || hasRatioData;
+        const isOptimal = resolvedProduction.isTargetAchieved;
 
-        const hasData = prodCount > 0 || (corpRatio !== '-' && corpRatio !== 'Ratio 0 : 0');
-        const isOptimal = prodProd ? prodProd.isTargetAchieved : (hasData && ratioDec <= 0.05);
+        let formattedCorporate = '-';
+        let formattedHQ = '-';
+        let totalCorporateVal = 0;
+
+        if (resolvedProduction.hasProductionData && prodCount > 0) {
+          totalCorporateVal = resolvedProduction.outputPerProductionEmployee;
+          formattedCorporate = `${resolvedProduction.outputPerProductionEmployee.toLocaleString('id-ID')} Unit / FTE SC\n(Produksi: ${resolvedProduction.productionQty.toLocaleString('id-ID')} | ${resolvedProduction.ratioText})`;
+          formattedHQ = `${resolvedProduction.outputPerProductionEmployee.toLocaleString('id-ID')} Unit / FTE SC (${prodCount} FTE)`;
+        } else if (resolvedProduction.hasProductionData) {
+          totalCorporateVal = resolvedProduction.productionQty;
+          formattedCorporate = `Produksi: ${resolvedProduction.productionQty.toLocaleString('id-ID')} Unit`;
+          formattedHQ = `Produksi: ${resolvedProduction.productionQty.toLocaleString('id-ID')} Unit`;
+        } else if (hasRatioData) {
+          totalCorporateVal = resolvedProduction.ratioDecimal;
+          formattedCorporate = resolvedProduction.ratioText;
+          formattedHQ = `${hqRatio} (HQ Supply Chain)`;
+        }
 
         return {
           ...m,
-          totalCorporate: hasData ? ratioDec : 0,
-          hq: hasData ? (totalHq > 0 && prodCount > 0 ? Number((prodCount / totalHq).toFixed(2)) : ratioDec) : 0,
+          totalCorporate: totalCorporateVal,
+          hq: hasRatioData ? (totalHq > 0 && prodCount > 0 ? Number((prodCount / totalHq).toFixed(2)) : resolvedProduction.ratioDecimal) : 0,
           store: 0,
-          formattedCorporate: hasData ? corpRatio : '-',
-          formattedHQ: hasData ? `${hqRatio} (HQ Supply Chain)` : '-',
+          formattedCorporate,
+          formattedHQ,
           formattedStore: 'N/A (Toko Non-Supply Chain)',
-          status: isOptimal ? 'optimal' : (hasData ? 'alert' : 'neutral'),
-          statusLabel: isOptimal ? 'Target Tercapai' : (hasData ? 'Perlu Evaluasi' : '-'),
+          status: isOptimal ? 'optimal' : (hasAnyData ? 'alert' : 'neutral'),
+          statusLabel: isOptimal ? 'Target Tercapai' : (hasAnyData ? 'Perlu Evaluasi' : '-'),
         };
       }
 
       if (m.no === 35) {
-        const rev = apiProd?.revenuePerFte || 0;
+        const rev = resolvedProd.corporate.revenuePerFte;
         const sCount = store?.headcount || apiDemo?.storeHeadcount || 1;
-        const sRev = apiProd?.totalSales && sCount > 0 ? Math.round(apiProd.totalSales / sCount) : 0;
+        const sRev = resolvedProd.store.revenuePerFte > 0
+          ? resolvedProd.store.revenuePerFte
+          : (resolvedProd.totalSales > 0 && sCount > 0 ? Math.round(resolvedProd.totalSales / sCount) : 0);
         return {
           ...m,
-          totalCorporate: rev ? parseFloat(rev) : 0,
+          totalCorporate: rev,
           hq: 0,
           store: sRev,
-          formattedCorporate: rev && parseFloat(rev) > 0 ? `Rp ${(parseFloat(rev) / 1e6).toFixed(1)} Jt Output / FTE` : '-',
+          formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(1)} Jt Output / FTE` : '-',
           formattedHQ: 'Support Distribusi & IT',
           formattedStore: sRev > 0 ? `Rp ${(sRev / 1e6).toFixed(1)} Jt / Store Assoc` : '-',
           status: 'optimal',
@@ -724,13 +737,9 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
       }
 
       if (m.no === 36) {
-        const avgCost = apiProd?.avgEmploymentCost || 0;
-        const hAct = hq?.productivity?.actualCost || 0;
-        const hCount = hq?.headcount || apiDemo?.hqHeadcount || 1;
-        const hAvg = hAct > 0 && hCount > 0 ? Math.round(hAct / hCount) : avgCost;
-        const sAct = store?.productivity?.actualCost || 0;
-        const sCount = store?.headcount || apiDemo?.storeHeadcount || 1;
-        const sAvg = sAct > 0 && sCount > 0 ? Math.round(sAct / sCount) : avgCost;
+        const avgCost = resolvedProd.corporate.avgEmploymentCost;
+        const hAvg = resolvedProd.hq.avgEmploymentCost > 0 ? resolvedProd.hq.avgEmploymentCost : avgCost;
+        const sAvg = resolvedProd.store.avgEmploymentCost > 0 ? resolvedProd.store.avgEmploymentCost : avgCost;
         return {
           ...m,
           totalCorporate: avgCost,

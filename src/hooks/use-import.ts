@@ -96,6 +96,7 @@ export function useImportExcel() {
       queryClient.invalidateQueries({ queryKey: ["reportingPeriods"] })
       queryClient.invalidateQueries({ queryKey: ["importYearlyStatus"] })
       queryClient.invalidateQueries({ queryKey: ["importHistory"] })
+      queryClient.invalidateQueries({ queryKey: ["production"] })
       return data
     },
     onError: (err: unknown) => {

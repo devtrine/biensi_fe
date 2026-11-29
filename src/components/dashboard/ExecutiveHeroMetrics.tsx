@@ -1,5 +1,9 @@
 import React from 'react';
 import { ArrowUpRight, ArrowDownRight, CheckCircle2 } from 'lucide-react';
+import {
+  resolveProductionMetrics,
+  resolveProductivityMetrics,
+} from '../../lib/productivity';
 
 interface ExecutiveHeroMetricsProps {
   selectedYear: string;
@@ -28,56 +32,51 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
 
   const headcountDiffPct = apiDemo?.headcountGrowth != null ? Number(apiDemo.headcountGrowth).toFixed(1) : '-';
 
-  const labourCostRatioDisplay = apiProd?.labourCostRatio
-    ? parseFloat(apiProd.labourCostRatio).toFixed(2)
-    : '0.00';
+  const resolvedProd = resolveProductivityMetrics(dashboardData, selectedScope);
+  const prod = resolveProductionMetrics(dashboardData);
 
-  const revenuePerFteDisplay = apiProd?.revenuePerFte && parseFloat(apiProd.revenuePerFte) > 0
-    ? `Rp ${(parseFloat(apiProd.revenuePerFte) / 1000000).toFixed(2)}`
+  const labourCostRatioDisplay = resolvedProd.active.labourCostRatioPct.toFixed(2);
+
+  const revenuePerFteDisplay = resolvedProd.active.revenuePerFte > 0
+    ? `Rp ${(resolvedProd.active.revenuePerFte / 1000000).toFixed(2)}`
     : 'Rp 0';
 
-  const totalSalesMiliar = apiProd?.totalSales && apiProd.totalSales > 0
-    ? `Rp ${(apiProd.totalSales / 1000000000).toFixed(1)}M`
+  const totalSalesMiliar = resolvedProd.active.totalSales > 0
+    ? `Rp ${(resolvedProd.active.totalSales / 1000000000).toFixed(1)}M`
     : 'Rp 0';
 
-  const salesRatioSub = apiProd?.labourCostRatio
-    ? `(${parseFloat(apiProd.labourCostRatio).toFixed(1)}%)`
-    : '(0.0%)';
+  const salesRatioSub = `(${resolvedProd.active.labourCostRatioPct.toFixed(1)}%)`;
 
-  const payrollMultiplierDisplay = apiProd?.payrollMultiplier
-    ? `${parseFloat(apiProd.payrollMultiplier).toFixed(2)}x`
-    : '0.00x';
+  const payrollMultiplierDisplay = `${resolvedProd.active.payrollMultiplier.toFixed(2)}x`;
 
-  const salesGrowthDisplay = apiProd?.salesGrowth != null
-    ? `${Number(apiProd.salesGrowth) >= 0 ? '+' : ''}${Number(apiProd.salesGrowth).toFixed(1)}%`
+  const salesGrowthDisplay = resolvedProd.active.salesGrowth != null
+    ? `${resolvedProd.active.salesGrowth >= 0 ? '+' : ''}${resolvedProd.active.salesGrowth.toFixed(1)}%`
     : '0.0%';
 
-  const prodProd = apiProd?.productionProductivity;
-
-  const cmtRatio = prodProd?.ratioText || apiProd?.cmtRatio || 'Ratio 0 : 0';
-  const cmtRatioDecimal = prodProd?.ratioDecimal != null
-    ? `(${Number(prodProd.ratioDecimal).toFixed(2)})`
-    : apiProd?.cmtRatioDecimal ? `(${apiProd.cmtRatioDecimal})` : '(0.00)';
-  const isTargetAchieved = prodProd ? prodProd.isTargetAchieved : Boolean(apiProd?.cmtTargetAchieved);
   const isStoreScope = selectedScope === 'store';
+  const showProductionOutputHeadline = !isStoreScope && prod.hasProductionData && prod.productionHeadcount > 0;
+
+  const cmtRatio = prod.ratioText;
+  const cmtRatioDecimal = `(${prod.ratioDecimal.toFixed(2)})`;
+  const isTargetAchieved = prod.isTargetAchieved;
   const cmtTargetStatus = isStoreScope
     ? 'Non-Supply Chain'
     : (isTargetAchieved ? 'Target Tercapai' : 'Target Evaluasi');
+
   const cmtEfficiencyText = apiProd?.cmtEfficiency != null
     ? `vs tahun lalu: ${apiProd.cmtEfficiency >= 0 ? '+' : ''}${apiProd.cmtEfficiency}% Efisiensi Supply Chain`
-    : prodProd
-      ? (isStoreScope
-        ? 'Jaringan Toko Ritel Non-Supply Chain'
-        : (prodProd.isTargetAchieved
-          ? `vs target: ≤ ${prodProd.targetDecimal ?? 0.05} (As per Budget)`
-          : `vs target: > ${prodProd.targetDecimal ?? 0.05} (Evaluasi)`))
-      : 'vs tahun lalu: -';
-  const cmtFteDisplay = prodProd?.productionHeadcount != null
-    ? `${prodProd.productionHeadcount} FTE`
-    : (apiProd?.cmtFte != null ? `${apiProd.cmtFte} FTE` : '0 FTE');
-  const onTimeOutputDisplay = apiProd?.onTimeOutput != null
-    ? `${apiProd.onTimeOutput}%`
-    : (prodProd && prodProd.productionHeadcount > 0 ? (prodProd.isTargetAchieved ? '100.0%' : '90.0%') : '0.0%');
+    : isStoreScope
+      ? 'Jaringan Toko Ritel Non-Supply Chain'
+      : showProductionOutputHeadline
+        ? `Ratio SC: ${prod.ratioDecimal.toFixed(2)} (Target ≤ ${prod.targetDecimal})${prod.outputPerTotalEmployee > 0 ? ` • ${prod.outputPerTotalEmployee.toLocaleString('id-ID')} / Total HC` : ''}`
+        : isTargetAchieved
+          ? `vs target: ≤ ${prod.targetDecimal} (As per Budget)`
+          : `vs target: > ${prod.targetDecimal} (Evaluasi)`;
+
+  const cmtFteDisplay = `${prod.productionHeadcount} FTE`;
+  const productionQtyDisplay = prod.hasProductionData
+    ? `${prod.productionQty.toLocaleString('id-ID')} Unit`
+    : 'Belum diinput';
 
   const hqPct = totalCount > 0 ? ((hqCount / totalCount) * 100).toFixed(1) : '0';
   const storePct = totalCount > 0 ? ((storeCount / totalCount) * 100).toFixed(1) : '0';
@@ -169,7 +168,12 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
               <ArrowUpRight className="w-4 h-4" />
               {salesGrowthDisplay}
             </span>
-            <span className="text-slate-300 text-xs font-medium">vs tahun sebelumnya • Payroll Mult: {payrollMultiplierDisplay}</span>
+            <span className="text-slate-300 text-xs font-medium">
+              vs tahun sebelumnya • Payroll Mult: {payrollMultiplierDisplay}
+              {selectedScope === 'corporate' && resolvedProd.totalAllEmployees > 0
+                ? ` • Basis: ${resolvedProd.totalAllEmployees.toLocaleString('id-ID')} HC (HO+Store)`
+                : ''}
+            </span>
           </div>
         </div>
 
@@ -202,15 +206,26 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
               </span>
             </div>
             <span className="px-2.5 py-1 rounded text-xs font-mono font-bold bg-purple-950/60 text-purple-300 border border-purple-800/40 tracking-wider">
-              Target {prodProd?.targetDecimal != null ? prodProd.targetDecimal : '0.05'}
+              {showProductionOutputHeadline ? cmtRatio : `Target ${prod.targetDecimal}`}
             </span>
           </div>
 
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
-              {cmtRatio}
-            </span>
-            <span className="text-sm text-purple-300 font-mono font-medium">{cmtRatioDecimal}</span>
+            {showProductionOutputHeadline ? (
+              <>
+                <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
+                  {prod.outputPerProductionEmployee.toLocaleString('id-ID')}
+                </span>
+                <span className="text-sm text-purple-300 font-mono font-medium">Unit / FTE SC</span>
+              </>
+            ) : (
+              <>
+                <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
+                  {cmtRatio}
+                </span>
+                <span className="text-sm text-purple-300 font-mono font-medium">{cmtRatioDecimal}</span>
+              </>
+            )}
           </div>
 
           <div className="mt-2.5 flex items-center gap-2 text-xs">
@@ -230,9 +245,9 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
             </span>
           </div>
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">
-            <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">ON-TIME OUTPUT</span>
-            <span className="text-base font-bold font-mono text-purple-300 tabular-nums">
-              {onTimeOutputDisplay}
+            <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">REALISASI PRODUKSI</span>
+            <span className={`text-base font-bold font-mono tabular-nums ${prod.hasProductionData ? 'text-purple-300' : 'text-slate-400'}`}>
+              {productionQtyDisplay}
             </span>
           </div>
         </div>

@@ -2,7 +2,7 @@ import * as XLSX from "xlsx"
 import { api } from "../lib/api/client"
 import type { ApiResponse } from "../types/api"
 
-export type ImportPeriodMode = "STRICT_SINGLE" | "MULTI_CONFIRM"
+export type ImportPeriodMode = "STRICT_SINGLE" | "MULTI_CONFIRM" | "MULTI_DIRECT"
 
 export interface ImportModuleOption {
   key: string
@@ -115,6 +115,17 @@ export const IMPORT_MODULES: ImportModuleOption[] = [
     endpoint: "/reporting-monthly/bulk-sales",
     category: "Produktivitas",
     iconName: "DollarSign",
+  },
+  {
+    key: "production",
+    backendModuleCode: "PRODUCTION",
+    validateModuleKey: "production",
+    periodMode: "MULTI_DIRECT",
+    label: "Realisasi Jumlah Produksi",
+    description: "Impor realisasi jumlah produksi bulanan (mendukung input multi-bulan & lintas tahun dalam satu sheet untuk rasio Supply Chain).",
+    endpoint: "/production/import",
+    category: "Produktivitas",
+    iconName: "Factory",
   },
 ]
 

@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Calendar,
 } from 'lucide-react';
+import { resolveProductivityMetrics } from '../../lib/productivity';
 
 interface Phase1VisualChartsProps {
   selectedYear: string;
@@ -793,18 +794,15 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
     color: turnoverColors[idx % turnoverColors.length]
   }));
 
-  const netSalesPerFte = apiProd?.revenuePerFte && parseFloat(apiProd.revenuePerFte) > 0
-    ? `Rp ${(parseFloat(apiProd.revenuePerFte) / 1000000).toFixed(2)} Jt`
+  const resolvedProd = resolveProductivityMetrics(dashboardData, selectedScope);
+  const netSalesPerFte = resolvedProd.active.revenuePerFte > 0
+    ? `Rp ${(resolvedProd.active.revenuePerFte / 1000000).toFixed(2)} Jt`
     : 'Rp 0 Jt';
-  const salesMultiplier = apiProd?.payrollMultiplier
-    ? `${parseFloat(apiProd.payrollMultiplier).toFixed(2)}x`
-    : '0x';
-  const ratioNormal = apiProd?.labourCostRatio
-    ? `${parseFloat(apiProd.labourCostRatio).toFixed(2)}%`
-    : '0.00%';
+  const salesMultiplier = `${resolvedProd.active.payrollMultiplier.toFixed(2)}x`;
+  const ratioNormal = resolvedProd.active.labourCostRatioFormatted;
 
-  const peakSalesTitle = apiProd?.totalSales && apiProd.totalSales > 0
-    ? `Total Sales Rp ${(apiProd.totalSales / 1000000000).toFixed(1)}M`
+  const peakSalesTitle = resolvedProd.active.totalSales > 0
+    ? `Total Sales Rp ${(resolvedProd.active.totalSales / 1000000000).toFixed(1)}M`
     : 'Rp 0';
 
   const recruitmentFulfilled = dashboardData?.recruitment?.fulfilled ?? 0;

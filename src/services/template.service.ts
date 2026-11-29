@@ -3,6 +3,11 @@ import {
   DEMOGRAFI_HO_TEMPLATE_ROWS,
   DEMOGRAFI_TOKO_TEMPLATE_ROWS,
 } from "./templateDemographyData"
+import {
+  applyProductionSheetValidation,
+  getProductionTemplateSheets,
+  PRODUCTION_TEMPLATE_FILENAME,
+} from "../lib/productionTemplate"
 
 export function autoFitColumns(rows: any[][], minWidth = 12): { wch: number }[] {
   const colWidths: number[] = []
@@ -941,6 +946,11 @@ const TEMPLATE_DEFINITIONS: Record<string, TemplateDefinition> = {
         rows: RECRUITMENT_KPI_TEMPLATE_ROWS
       }
     ]
+  },
+  production: {
+    moduleKey: "production",
+    fileName: PRODUCTION_TEMPLATE_FILENAME,
+    sheets: getProductionTemplateSheets()
   }
 }
 
@@ -1056,6 +1066,10 @@ async function exportWorkbookWithExcelJS(
       })
       col.width = maxLen
     })
+
+    if (s.sheetName === "Data Produksi") {
+      applyProductionSheetValidation(ws)
+    }
   })
 
   const buffer = await wb.xlsx.writeBuffer()
@@ -1107,9 +1121,20 @@ export async function downloadExcelTemplate(moduleKey: string) {
       rows: RECRUITMENT_KPI_TEMPLATE_ROWS
     })
 
+    // 10. Realisasi Jumlah Produksi
+    allSheets.push(getProductionTemplateSheets()[0])
+
     await exportWorkbookWithExcelJS(
       allSheets,
       "Template_Induk_HR_Monitoring_Dashboard.xlsx"
+    )
+    return
+  }
+
+  if (moduleKey === "production") {
+    await exportWorkbookWithExcelJS(
+      getProductionTemplateSheets(),
+      PRODUCTION_TEMPLATE_FILENAME
     )
     return
   }
