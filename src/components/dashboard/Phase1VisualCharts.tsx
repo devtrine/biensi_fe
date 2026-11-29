@@ -1655,7 +1655,7 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                   <tr>
                     <th className="py-2.5 px-3">Bulan</th>
                     <th className="py-2.5 px-3 text-right">Jumlah Produksi</th>
-                    <th className="py-2.5 px-3">Catatan</th>
+                    {/* <th className="py-2.5 px-3">Catatan</th> */}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1682,9 +1682,9 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                           <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
                             {item.productionQty.toLocaleString('id-ID')} Unit
                           </td>
-                          <td className="py-2.5 px-3 text-slate-500 truncate max-w-[140px]">
+                          {/* <td className="py-2.5 px-3 text-slate-500 truncate max-w-[140px]">
                             {item.notes || '-'}
-                          </td>
+                          </td> */}
                         </tr>
                       );
                     })

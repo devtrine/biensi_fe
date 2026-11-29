@@ -40,7 +40,7 @@ import { downloadExcelTemplate } from "../../services/template.service"
 import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
 import { AccessDeniedCard } from "../../components/ui/AccessDeniedCard"
-import { ProductionRecordsPanel } from "../../components/import/ProductionRecordsPanel"
+// import { ProductionRecordsPanel } from "../../components/import/ProductionRecordsPanel"
 
 const MONTH_NAMES_ID = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -920,14 +920,14 @@ export const ImportPage: React.FC = () => {
         </div>
       </div>
 
-      {selectedModuleKey === "production" && canViewProduction && (
+      {/* {selectedModuleKey === "production" && canViewProduction && (
         <ProductionRecordsPanel
           year={statusYear}
           canCreate={canCreateProduction}
           canEdit={canEditProduction}
           canDelete={canDeleteProduction}
         />
-      )}
+      )} */}
 
       {/* Tahap 1 & Tahap 2: Upload Dropzone, Pre-Check, & Konfirmasi User */}
       {!isSuccess && !isError && (
