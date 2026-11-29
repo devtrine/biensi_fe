@@ -61,10 +61,10 @@ export const ImportPage: React.FC = () => {
   const canAccessImport =
     hasPermission(currentUser, "import", "create") ||
     hasPermission(currentUser, "import", "view")
-  const canViewProduction = hasPermission(currentUser, "productivity", "view")
-  const canCreateProduction = hasPermission(currentUser, "productivity", "create")
-  const canEditProduction = hasPermission(currentUser, "productivity", "edit")
-  const canDeleteProduction = hasPermission(currentUser, "productivity", "delete")
+  // const canViewProduction = hasPermission(currentUser, "productivity", "view")
+  // const canCreateProduction = hasPermission(currentUser, "productivity", "create")
+  // const canEditProduction = hasPermission(currentUser, "productivity", "edit")
+  // const canDeleteProduction = hasPermission(currentUser, "productivity", "delete")
 
   const [selectedModuleKey, setSelectedModuleKey] = usePersistedState<string>(
     "biensi:filter:import:module",
