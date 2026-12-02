@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react"
 import { Search, X, User, Building, MapPin, ArrowRight } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useEmployees } from "../../hooks/use-employees"
+import { useCurrentUser } from "../../hooks/use-auth"
+import { hasPermission } from "../../lib/permissions"
 
 interface SearchModalProps {
   isOpen: boolean
@@ -14,6 +16,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
+  const { data: currentUser } = useCurrentUser()
+  const canViewEmployees = hasPermission(currentUser, "employees", "view")
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -30,19 +34,20 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [isOpen, onClose])
 
-  const { data: apiEmployees } = useEmployees(query.trim() || undefined)
+  const { data: apiEmployees } = useEmployees(query.trim() || undefined, isOpen && canViewEmployees)
 
   if (!isOpen) return null
 
-  const displayEmployees = Array.isArray(apiEmployees) && apiEmployees.length > 0
-    ? apiEmployees.slice(0, 6).map((emp: any) => ({
-        id: emp.employeeNo || emp.id,
-        name: emp.fullName || emp.name,
-        position: emp.position?.name || emp.position || 'Associate',
-        department: emp.department?.name || emp.store?.storeName || emp.department || 'HQ',
-        avatar: emp.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-      }))
-    : []
+  const displayEmployees =
+    canViewEmployees && Array.isArray(apiEmployees) && apiEmployees.length > 0
+      ? apiEmployees.slice(0, 6).map((emp: any) => ({
+          id: emp.employeeNo || emp.id,
+          name: emp.fullName || emp.name,
+          position: emp.position?.name || emp.position || 'Associate',
+          department: emp.department?.name || emp.store?.storeName || emp.department || 'HQ',
+          avatar: emp.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+        }))
+      : []
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 px-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
@@ -72,45 +77,49 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         </div>
 
         <div className="p-3 max-h-96 overflow-y-auto">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1.5">
-            Karyawan & Rekan Kerja
-          </div>
-          <div className="space-y-1">
-            {displayEmployees.map((emp: any) => (
-              <div
-                key={emp.id}
-                onClick={() => {
-                  navigate(`/dashboard`)
-                  onClose()
-                }}
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100/80 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <img
-                    src={emp.avatar}
-                    alt={emp.name}
-                    className="w-9 h-9 rounded-full object-cover"
-                  />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {emp.name}
-                      </span>
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {emp.id}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
-                      <span>{emp.position}</span>
-                      <span>•</span>
-                      <span>{emp.department}</span>
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
+          {canViewEmployees && (
+            <>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1.5">
+                Karyawan & Rekan Kerja
               </div>
-            ))}
-          </div>
+              <div className="space-y-1">
+                {displayEmployees.map((emp: any) => (
+                  <div
+                    key={emp.id}
+                    onClick={() => {
+                      navigate(`/dashboard`)
+                      onClose()
+                    }}
+                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100/80 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={emp.avatar}
+                        alt={emp.name}
+                        className="w-9 h-9 rounded-full object-cover"
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {emp.name}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400">
+                            {emp.id}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 flex items-center gap-2">
+                          <span>{emp.position}</span>
+                          <span>•</span>
+                          <span>{emp.department}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
 
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 pt-3 pb-1.5">
             Navigasi Cepat

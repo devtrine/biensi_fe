@@ -10,7 +10,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
   { key: "dashboard", label: "Dashboard Eksekutif & KPI" },
   { key: "employees", label: "Data Demografi Karyawan" },
   { key: "turnover", label: "Turnover & Movement" },
-  { key: "productivity", label: "Produktivitas & Labour Cost" },
+  { key: "productivity", label: "Produktivitas, Produksi & Labour Cost" },
   { key: "attendance", label: "Tingkat Kehadiran" },
   { key: "recruitment", label: "Rekrutmen & Man Power" },
   { key: "disciplinary", label: "Surat Peringatan & Kasus" },

@@ -50,6 +50,29 @@ export const DashboardPage: React.FC = () => {
   const canAccessImport =
     hasPermission(currentUser, "import", "create") ||
     hasPermission(currentUser, "import", "view")
+  const modulePermissions = useMemo(
+    () => ({
+      employees: hasPermission(currentUser, "employees", "view"),
+      productivity: hasPermission(currentUser, "productivity", "view"),
+      turnover: hasPermission(currentUser, "turnover", "view"),
+      attendance: hasPermission(currentUser, "attendance", "view"),
+      disciplinary: hasPermission(currentUser, "disciplinary", "view"),
+      industrialRelation: hasPermission(currentUser, "industrialRelation", "view"),
+      recruitment: hasPermission(currentUser, "recruitment", "view"),
+      compliance: hasPermission(currentUser, "compliance", "view"),
+      canExport: hasPermission(currentUser, "dashboard", "export"),
+    }),
+    [currentUser]
+  )
+  const hasAnyContentPermission =
+    modulePermissions.employees ||
+    modulePermissions.productivity ||
+    modulePermissions.turnover ||
+    modulePermissions.attendance ||
+    modulePermissions.disciplinary ||
+    modulePermissions.industrialRelation ||
+    modulePermissions.recruitment ||
+    modulePermissions.compliance
   const currentCalendarYear = new Date().getFullYear()
   const [activeTab, setActiveTab] = usePersistedState<"visual" | "matrix" | "both">(
     "biensi:filter:dashboard:tab",
@@ -138,7 +161,13 @@ export const DashboardPage: React.FC = () => {
     isError,
     error: dashboardError,
     refetch,
-  } = useDashboardSummary(selectedYear, selectedScope, selectedMonth, spYearFilter)
+  } = useDashboardSummary(
+    selectedYear,
+    selectedScope,
+    selectedMonth,
+    spYearFilter,
+    modulePermissions.attendance
+  )
 
   const yearsWithDataSet = useMemo(() => {
     const set = new Set<string>()
@@ -202,30 +231,55 @@ export const DashboardPage: React.FC = () => {
 
   const hasData = useMemo(() => {
     if (!dashboardResponse) return false
-    const hc = dashboardResponse.summary?.demographics?.totalHeadcount || 0
-    const attCount =
-      (dashboardResponse.summary?.attendanceByScope?.hq?.totalEmployees || 0) +
-      (dashboardResponse.summary?.attendanceByScope?.store?.totalEmployees || 0)
-    const sales = dashboardResponse.summary?.productivity?.totalSales || 0
-    const prodQty =
-      dashboardResponse.summary?.productivity?.productionProductivity?.productionQty || 0
-    const prodHistoryCount = dashboardResponse.productionHistory?.length || 0
-    const sp =
-      spYearFilter === "ALL"
+    const hc = modulePermissions.employees
+      ? dashboardResponse.summary?.demographics?.totalHeadcount || 0
+      : 0
+    const attCount = modulePermissions.attendance
+      ? (dashboardResponse.summary?.attendanceByScope?.hq?.totalEmployees || 0) +
+        (dashboardResponse.summary?.attendanceByScope?.store?.totalEmployees || 0)
+      : 0
+    const sales = modulePermissions.productivity
+      ? dashboardResponse.summary?.productivity?.totalSales || 0
+      : 0
+    const prodQty = modulePermissions.productivity
+      ? dashboardResponse.summary?.productivity?.productionProductivity?.productionQty || 0
+      : 0
+    const prodHistoryCount = modulePermissions.productivity
+      ? dashboardResponse.productionHistory?.length || 0
+      : 0
+    const sp = modulePermissions.disciplinary
+      ? spYearFilter === "ALL"
         ? dashboardResponse.industrialAndSp?.byYear?.find(
             (y) => Number(y.year) === Number(selectedYear)
           )?.total || 0
         : dashboardResponse.industrialAndSp?.totalSpIssued || 0
-    const comp =
-      dashboardResponse.compliance?.kpi?.total ||
-      dashboardResponse.industrialAndSp?.compliancePermits?.kpi?.total ||
-      0
-    const turnover =
-      dashboardResponse.turnoverAndRetention?.overview?.kpi?.monthlyTurnover ||
-      (dashboardResponse.turnoverAndRetention as any)?.overview?.kpi?.totalYtd ||
-      0
-    return hc > 0 || attCount > 0 || sales > 0 || prodQty > 0 || prodHistoryCount > 0 || sp > 0 || comp > 0 || turnover > 0
-  }, [dashboardResponse, selectedYear, spYearFilter])
+      : 0
+    const comp = modulePermissions.compliance
+      ? dashboardResponse.compliance?.kpi?.total ||
+        dashboardResponse.industrialAndSp?.compliancePermits?.kpi?.total ||
+        0
+      : 0
+    const turnover = modulePermissions.turnover
+      ? dashboardResponse.turnoverAndRetention?.overview?.kpi?.monthlyTurnover ||
+        (dashboardResponse.turnoverAndRetention as any)?.overview?.kpi?.totalYtd ||
+        0
+      : 0
+    const disputes = modulePermissions.industrialRelation
+      ? dashboardResponse.industrialAndSp?.disputes?.corporate?.total || 0
+      : 0
+    return (
+      hc > 0 ||
+      attCount > 0 ||
+      sales > 0 ||
+      prodQty > 0 ||
+      prodHistoryCount > 0 ||
+      sp > 0 ||
+      comp > 0 ||
+      turnover > 0 ||
+      disputes > 0 ||
+      modulePermissions.recruitment
+    )
+  }, [dashboardResponse, selectedYear, spYearFilter, modulePermissions])
 
   const { data: divisionsData } = useDivisions()
   const { data: departmentsData } = useDepartments()
@@ -650,7 +704,18 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      {!showLoading && (isError || !dashboardResponse || !hasData) && (
+      {!showLoading && !hasAnyContentPermission && (
+        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-2xs text-center space-y-2">
+          <h3 className="text-base font-black text-slate-900 font-heading">
+            Belum Ada Modul Data yang Diaktifkan
+          </h3>
+          <p className="text-xs text-slate-500 max-w-lg mx-auto">
+            Peran akun Anda memiliki akses ke Dashboard, tetapi belum ada modul metrik yang diizinkan untuk ditampilkan. Hubungi Super Admin untuk mengatur hak akses peran.
+          </p>
+        </div>
+      )}
+
+      {!showLoading && hasAnyContentPermission && (isError || !dashboardResponse || !hasData) && (
         <div className="bg-white p-8 rounded-2xl border border-gray-200 shadow-2xs text-center space-y-4">
           <div className="w-14 h-auto rounded-2xl text-red-600 mx-auto flex items-center justify-center shadow-xs">
             <AlertCircle className="w-10 h-10" />
@@ -683,12 +748,13 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      {!showLoading && dashboardResponse && hasData && (
+      {!showLoading && hasAnyContentPermission && dashboardResponse && hasData && (
         <>
           <ExecutiveHeroMetrics
             selectedYear={selectedYear}
             selectedScope={selectedScope}
             dashboardData={dashboardResponse}
+            permissions={modulePermissions}
           />
 
           {activeTab === "visual" && (
@@ -704,6 +770,7 @@ export const DashboardPage: React.FC = () => {
               regionalFilter={regionalFilter}
               spYearFilter={spYearFilter}
               onSpYearFilterChange={setSpYearFilter}
+              permissions={modulePermissions}
             />
           )}
 
@@ -714,6 +781,7 @@ export const DashboardPage: React.FC = () => {
               dashboardData={dashboardResponse}
               spYearFilter={spYearFilter}
               onSpYearFilterChange={setSpYearFilter}
+              permissions={modulePermissions}
             />
           )}
 
@@ -731,6 +799,7 @@ export const DashboardPage: React.FC = () => {
                 regionalFilter={regionalFilter}
                 spYearFilter={spYearFilter}
                 onSpYearFilterChange={setSpYearFilter}
+                permissions={modulePermissions}
               />
               <Phase1MetricsTable
                 selectedYear={selectedYear}
@@ -738,6 +807,7 @@ export const DashboardPage: React.FC = () => {
                 dashboardData={dashboardResponse}
                 spYearFilter={spYearFilter}
                 onSpYearFilterChange={setSpYearFilter}
+                permissions={modulePermissions}
               />
             </div>
           )}

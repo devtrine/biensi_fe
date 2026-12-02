@@ -28,6 +28,15 @@ interface Phase1VisualChartsProps {
   regionalFilter?: string;
   spYearFilter?: string;
   onSpYearFilterChange?: (val: string) => void;
+  permissions?: {
+    employees?: boolean;
+    productivity?: boolean;
+    turnover?: boolean;
+    attendance?: boolean;
+    disciplinary?: boolean;
+    industrialRelation?: boolean;
+    recruitment?: boolean;
+  };
 }
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -62,7 +71,33 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
   regionalFilter,
   spYearFilter = 'ALL',
   onSpYearFilterChange,
+  permissions,
 }) => {
+  const canViewEmployees = permissions?.employees ?? true;
+  const canViewProductivity = permissions?.productivity ?? true;
+  const canViewTurnover = permissions?.turnover ?? true;
+  const canViewAttendance = permissions?.attendance ?? true;
+  const canViewDisciplinary = permissions?.disciplinary ?? true;
+  const canViewIndustrialRelation = permissions?.industrialRelation ?? true;
+  const canViewRecruitment = permissions?.recruitment ?? true;
+  const canViewRightRow4Card = canViewDisciplinary || canViewIndustrialRelation || canViewRecruitment;
+
+  const hasAnyVisualCard =
+    canViewEmployees ||
+    canViewProductivity ||
+    canViewTurnover ||
+    canViewAttendance ||
+    canViewRightRow4Card;
+
+  const rightRow4CardTitle =
+    canViewDisciplinary && canViewIndustrialRelation
+      ? 'Hubungan Industrial & Surat Peringatan (SP)'
+      : canViewDisciplinary
+        ? 'Surat Peringatan (SP)'
+        : canViewIndustrialRelation
+          ? 'Hubungan Industrial & Sengketa'
+          : 'Rekrutmen & KPI Completion';
+
   const [hoveredHqKey, setHoveredHqKey] = React.useState<string | null>(null);
   const [hoveredStoreKey, setHoveredStoreKey] = React.useState<string | null>(null);
 
@@ -932,6 +967,10 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
     { name: 'Realisasi Produksi', data: productionSeriesData },
   ];
 
+  if (!hasAnyVisualCard) {
+    return null;
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200/80 gap-2">
@@ -962,8 +1001,10 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
         </div>
       </div>
 
+      {(canViewEmployees || canViewProductivity) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewEmployees && (
+        <div className={`${canViewProductivity ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1015,8 +1056,10 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             })}
           </div>
         </div>
+        )}
 
-        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewProductivity && (
+        <div className={`${canViewEmployees ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
               <div className="flex items-center gap-2">
@@ -1062,8 +1105,11 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
+      {canViewEmployees && (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
           <div>
@@ -1218,9 +1264,12 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
+      {(canViewTurnover || canViewAttendance) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewTurnover && (
+        <div className={`${canViewAttendance ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1289,8 +1338,10 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             </span>
           </div>
         </div>
+        )}
 
-        <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewAttendance && (
+        <div className={`${canViewTurnover ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1439,10 +1490,14 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
+      {(canViewProductivity || canViewRightRow4Card) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewProductivity && (
+        <div className={`${canViewRightRow4Card ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1476,16 +1531,19 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             </div>
           </div>
         </div>
+        )}
 
-        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+        {canViewRightRow4Card && (
+        <div className={`${canViewProductivity ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between`}>
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-[var(--biensi-red)] shrink-0" />
                 <h3 className="text-base font-bold text-slate-900 tracking-tight font-heading">
-                  Hubungan Industrial & Surat Peringatan (SP)
+                  {rightRow4CardTitle}
                 </h3>
               </div>
+              {canViewDisciplinary && (
               <div className="flex items-center gap-2">
                 {onSpYearFilterChange && (
                   <select
@@ -1506,9 +1564,12 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                   Total SP: {totalSpCount}
                 </span>
               </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3.5 my-3.5">
+            {(canViewDisciplinary || canViewIndustrialRelation) && (
+            <div className={`grid ${canViewDisciplinary && canViewIndustrialRelation ? 'grid-cols-2' : 'grid-cols-1'} gap-3.5 my-3.5`}>
+              {canViewDisciplinary && (
               <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--biensi-red)] block mb-1.5">
                   Kategori Surat Peringatan
@@ -1527,6 +1588,8 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                   Store: {storeSpCount} | HQ: {hqSpCount}
                 </span>
               </div>
+              )}
+              {canViewIndustrialRelation && (
               <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1.5">
@@ -1540,9 +1603,12 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                   {disputesMediasi} Mediasi Disnaker
                 </span>
               </div>
+              )}
             </div>
+            )}
 
             <div className="space-y-3 mt-4 text-sm">
+              {canViewRecruitment && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-slate-700 font-medium">Fulfillment Rekrutmen {selectedYear}:</span>
@@ -1554,6 +1620,7 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                   <div className="h-full rounded-full bg-[var(--biensi-dark)]" style={{ width: `${Math.min(Number(recruitmentPct), 100)}%` }} />
                 </div>
               </div>
+              )}
 
               <div>
                 <div className="flex items-center justify-between mb-1.5 pt-0.5">
@@ -1570,13 +1637,18 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
             </div>
           </div>
 
+          {canViewRecruitment && (
           <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
             <span>Avg Time to Hire: <strong className="text-slate-800 font-mono">{avgTimeToHire}</strong> {avgTimeToHire !== '-' ? '(< 21 Hari)' : ''}</span>
             <span>Cost/Hire: <strong className="text-slate-800 font-mono">{costPerHire}</strong></span>
           </div>
+          )}
         </div>
+        )}
       </div>
+      )}
 
+      {canViewProductivity && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
           <div>
@@ -1710,6 +1782,7 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

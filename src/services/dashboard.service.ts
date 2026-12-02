@@ -14,7 +14,8 @@ export async function getDashboardSummary(
   year: string = String(new Date().getFullYear()),
   scope: string = "Corporate",
   month?: string,
-  spYear?: string
+  spYear?: string,
+  includeAttendance: boolean = true
 ): Promise<MainDashboardResponse | null> {
   try {
     const params = new URLSearchParams()
@@ -28,9 +29,11 @@ export async function getDashboardSummary(
       api.get<ApiResponse<MainDashboardResponse>>(
         `/dashboard/summary?${params.toString()}`
       ),
-      api
-        .get<ApiResponse<AttendanceAggregateItem[]>>("/reporting-monthly/attendance")
-        .catch(() => null),
+      includeAttendance
+        ? api
+            .get<ApiResponse<AttendanceAggregateItem[]>>("/reporting-monthly/attendance")
+            .catch(() => null)
+        : Promise.resolve(null),
     ])
 
     const mainData = summaryRes.data?.data || null

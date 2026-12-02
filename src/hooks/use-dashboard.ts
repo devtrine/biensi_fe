@@ -6,12 +6,14 @@ export function useDashboardSummary(
   year: string = String(new Date().getFullYear()),
   scope: string = "Corporate",
   month?: string,
-  spYear?: string
+  spYear?: string,
+  includeAttendance: boolean = true
 ) {
   const normScope = scope === "hq" ? "HQ" : scope === "store" ? "Store" : "Corporate"
   return useQuery({
-    queryKey: ["dashboardSummary", year, normScope, month, spYear],
-    queryFn: () => dashboardService.getDashboardSummary(year, normScope, month, spYear),
+    queryKey: ["dashboardSummary", year, normScope, month, spYear, includeAttendance],
+    queryFn: () =>
+      dashboardService.getDashboardSummary(year, normScope, month, spYear, includeAttendance),
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

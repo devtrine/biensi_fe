@@ -61,6 +61,7 @@ export const ImportPage: React.FC = () => {
   const canAccessImport =
     hasPermission(currentUser, "import", "create") ||
     hasPermission(currentUser, "import", "view")
+  const canCreateImport = hasPermission(currentUser, "import", "create")
   // const canViewProduction = hasPermission(currentUser, "productivity", "view")
   // const canCreateProduction = hasPermission(currentUser, "productivity", "create")
   // const canEditProduction = hasPermission(currentUser, "productivity", "edit")
@@ -85,6 +86,7 @@ export const ImportPage: React.FC = () => {
   const [multiMonthConfirmStage, setMultiMonthConfirmStage] = useState<0 | 1 | 2>(0)
   const [reimportConfirmed, setReimportConfirmed] = useState<boolean>(false)
   const [clientMutationSummary, setClientMutationSummary] = useState<DemographyMutationSummary | null>(null)
+  const [selectedMutationRows, setSelectedMutationRows] = useState<Record<string, number>>({})
   const [isMutationListOpen, setIsMutationListOpen] = useState<boolean>(true)
   const mutationInspectSeqRef = useRef<number>(0)
 
@@ -251,6 +253,7 @@ export const ImportPage: React.FC = () => {
     setReimportConfirmed(false)
     setIsDetailsOpen(true)
     setClientMutationSummary(null)
+    setSelectedMutationRows({})
     setIsMutationListOpen(true)
     const seq = ++mutationInspectSeqRef.current
     if (moduleKey === "demografi_store" || moduleKey === "demografi_ho") {
@@ -333,6 +336,7 @@ export const ImportPage: React.FC = () => {
     }
 
     const finalConfirmStep = confirmStepOverride ?? (isMultiMonthGeneral ? 2 : 0)
+    const overrides = Object.keys(selectedMutationRows).length > 0 ? selectedMutationRows : undefined
     setIsSubmittedCurrentFile(true)
     runImport({
       targetKey: selectedModuleKey,
@@ -340,6 +344,7 @@ export const ImportPage: React.FC = () => {
       resolvedEndpoint: validationReport?.resolvedEndpoint,
       confirmStep: finalConfirmStep,
       allowReimport,
+      selectedRowOverrides: overrides,
     })
   }
 
@@ -354,6 +359,7 @@ export const ImportPage: React.FC = () => {
   const handleConfirmCommitReimport = () => {
     if (!selectedFile || isBusy) return
     const finalConfirmStep = isMultiMonthGeneral ? 2 : 0
+    const overrides = Object.keys(selectedMutationRows).length > 0 ? selectedMutationRows : undefined
     setReimportConfirmed(true)
     resetMutation()
     setIsSubmittedCurrentFile(true)
@@ -363,6 +369,7 @@ export const ImportPage: React.FC = () => {
       resolvedEndpoint: validationReport?.resolvedEndpoint,
       confirmStep: finalConfirmStep,
       allowReimport: true,
+      selectedRowOverrides: overrides,
     })
   }
 
@@ -376,6 +383,7 @@ export const ImportPage: React.FC = () => {
     setReimportConfirmed(false)
     mutationInspectSeqRef.current += 1
     setClientMutationSummary(null)
+    setSelectedMutationRows({})
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
@@ -514,6 +522,7 @@ export const ImportPage: React.FC = () => {
       </div>
 
       {/* Stepper 3 Tahap */}
+      {canCreateImport && (
       <div className="bg-white px-6 py-5 rounded-2xl border border-slate-200/90 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-0">
           {[
@@ -679,6 +688,7 @@ export const ImportPage: React.FC = () => {
           })}
         </div>
       </div>
+      )}
 
       {/* Pilihan Target Modul */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
@@ -929,21 +939,33 @@ export const ImportPage: React.FC = () => {
         />
       )} */}
 
+      {/* Mode Lihat Saja jika hanya punya import.view tanpa import.create */}
+      {!canCreateImport && (
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-amber-400/80 shadow-2xs flex items-start gap-3 text-xs text-slate-700">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-bold text-slate-900">Mode Lihat Saja</div>
+            <p className="text-slate-600">
+              Peran akun Anda hanya memiliki izin melihat status dan riwayat impor data. Unggah berkas Excel baru dinonaktifkan.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Tahap 1 & Tahap 2: Upload Dropzone, Pre-Check, & Konfirmasi User */}
-      {!isSuccess && !isError && (
+      {canCreateImport && !isSuccess && !isError && (
         <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-2xs space-y-6">
-          {selectedModuleKey === "demografi_store" && (
+          {(selectedModuleKey === "demografi_store" || selectedModuleKey === "demografi_ho") && (
             <div className="p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-sky-500/75 bg-slate-50/70 flex items-start gap-2.5 text-xs text-slate-700">
               <ArrowRightLeft className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <div className="space-y-0.5 leading-relaxed">
                 <div className="font-bold text-slate-900">
-                  Aturan Mutasi Toko dalam Bulan yang Sama
+                  Penggabungan Otomatis NIK Sama &amp; Mutasi Toko
                 </div>
                 <p className="text-slate-600">
-                  1 NIK diperbolehkan muncul lebih dari 1 kali dalam bulan yang sama selama{" "}
-                  <strong className="text-slate-800">Nama Toko berbeda</strong>. Pastikan baris{" "}
-                  <strong className="text-slate-800">toko tujuan akhir (terbaru)</strong> diletakkan di{" "}
-                  <strong className="text-slate-800">urutan baris paling bawah</strong> karena sistem memakai baris terakhir sebagai toko &amp; headcount aktif pada bulan tersebut.
+                  Jika 1 NIK muncul lebih dari 1 kali dalam bulan yang sama (baik mutasi antar toko maupun baris ganda), file tetap bisa langsung diimpor tanpa perlu mengubah urutan baris di Excel. Sistem otomatis menggabungkannya menjadi{" "}
+                  <strong className="text-slate-800">1 karyawan aktif per bulan</strong> (memprioritaskan toko baru dibanding bulan lalu), dan Anda dapat memilih ulang toko aktif dengan{" "}
+                  <strong className="text-slate-800">1 klik</strong> pada pratinjau di bawah.
                 </p>
               </div>
             </div>
@@ -1188,20 +1210,38 @@ export const ImportPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Preview Mutasi Lintas Toko (1 NIK di >1 Toko dalam Bulan yang Sama) */}
-              {effectiveMutationSummary && effectiveMutationSummary.mutatedEmployeeCount > 0 && (
+              {/* Preview Penggabungan NIK Sama & Mutasi Lintas Toko */}
+              {effectiveMutationSummary &&
+                (effectiveMutationSummary.duplicateEmployeeCount ??
+                  effectiveMutationSummary.mutatedEmployeeCount) > 0 && (
                 <div className="rounded-xl border border-slate-200 border-l-4 border-l-sky-500/75 bg-white overflow-hidden">
                   <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <ArrowRightLeft className="w-4 h-4 text-sky-600 shrink-0" />
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200/80">
-                        Mutasi Lintas Toko Terdeteksi
+                        Penggabungan NIK Sama / Mutasi
                       </span>
                       <span className="text-xs font-bold text-slate-900">
-                        {effectiveMutationSummary.mutatedEmployeeCount} NIK ({effectiveMutationSummary.extraRowCount} baris mutasi)
+                        {effectiveMutationSummary.duplicateEmployeeCount ??
+                          effectiveMutationSummary.mutatedEmployeeCount}{" "}
+                        NIK
+                        {effectiveMutationSummary.storeTransferCount ||
+                        effectiveMutationSummary.sameStoreDuplicateCount
+                          ? ` (${[
+                              effectiveMutationSummary.storeTransferCount
+                                ? `${effectiveMutationSummary.storeTransferCount} mutasi toko`
+                                : null,
+                              effectiveMutationSummary.sameStoreDuplicateCount
+                                ? `${effectiveMutationSummary.sameStoreDuplicateCount} baris ganda`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" • ")})`
+                          : ` (${effectiveMutationSummary.extraRowCount} baris digabung)`}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-slate-700">
-                        Snapshot Aktif Dashboard: {effectiveMutationSummary.uniqueHeadcount} karyawan unik
+                        {effectiveMutationSummary.totalValidRows} baris Excel →{" "}
+                        {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
                       </span>
                     </div>
                     <button
@@ -1219,55 +1259,85 @@ export const ImportPage: React.FC = () => {
                   </div>
 
                   <div className="px-4 py-2.5 text-xs text-slate-600 bg-white border-b border-slate-100 leading-relaxed">
-                    NIK berikut tercatat di lebih dari 1 toko pada bulan yang sama. Sistem mengizinkan impor ini dan otomatis menjadikan{" "}
-                    <strong className="text-slate-900">baris paling bawah di Excel sebagai toko aktif akhir</strong>{" "}
-                    (1 NIK tetap dihitung 1 headcount aktif di Dashboard). Pastikan urutan{" "}
-                    <strong className="text-slate-900">Toko Asal → Toko Aktif Akhir</strong> di bawah sudah sesuai sebelum konfirmasi.
+                    NIK berikut muncul lebih dari 1 kali pada bulan yang sama dan otomatis digabung menjadi{" "}
+                    <strong className="text-slate-900">1 karyawan aktif di Dashboard</strong> (tanpa menggandakan headcount atau gaji). Klik chip toko/baris berwarna hijau jika ingin mengganti toko aktif yang dipilih.
                   </div>
 
                   {isMutationListOpen && (
                     <div className="p-3.5 space-y-2 max-h-60 overflow-y-auto bg-slate-50/40">
-                      {effectiveMutationSummary.items.map((item) => (
-                        <div
-                          key={`${item.employeeNo}|${item.periodKey}`}
-                          className="p-2.5 rounded-lg bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 shrink-0">
-                              {item.employeeNo}
-                            </span>
-                            <span className="font-bold text-slate-900 truncate">
-                              {item.fullName}
-                            </span>
-                            <span className="text-[11px] font-mono text-slate-500">
-                              ({formatPeriodKeyLabel(item.periodKey)})
-                            </span>
-                          </div>
+                      {effectiveMutationSummary.items.map((item) => {
+                        const itemKey = `${item.employeeNo}|${item.periodKey}`
+                        const activeRowNum = selectedMutationRows[itemKey] ?? item.finalRowNum
+                        const isSameStoreDup = item.kind === "SAME_STORE_DUPLICATE"
+                        return (
+                          <div
+                            key={itemKey}
+                            className="p-2.5 rounded-lg bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 shrink-0">
+                                {item.employeeNo}
+                              </span>
+                              <span className="font-bold text-slate-900 truncate">
+                                {item.fullName}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-500">
+                                ({formatPeriodKeyLabel(item.periodKey)})
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                  isSameStoreDup
+                                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                                    : "bg-sky-50 text-sky-800 border-sky-200"
+                                }`}
+                              >
+                                {isSameStoreDup ? "Baris Ganda • Digabung" : "Mutasi Toko"}
+                              </span>
+                              {item.previousMonthStore && (
+                                <span className="text-[10px] font-mono text-slate-500">
+                                  Bulan lalu: {item.previousMonthStore}
+                                </span>
+                              )}
+                            </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                            {item.occurrences.map((occ, occIdx) => {
-                              const isFinal = occIdx === item.occurrences.length - 1
-                              return (
-                                <React.Fragment key={`${occ.rowNum}-${occIdx}`}>
-                                  {occIdx > 0 && (
-                                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                  )}
-                                  <span
-                                    className={`px-2 py-0.5 rounded-md border ${
-                                      isFinal
-                                        ? "bg-emerald-50/80 text-emerald-800 border-emerald-200 font-bold"
-                                        : "bg-slate-50 text-slate-600 border-slate-200"
-                                    }`}
-                                  >
-                                    {occ.storeLabel} (Baris {occ.rowNum}
-                                    {isFinal ? " • Toko Aktif" : ""})
-                                  </span>
-                                </React.Fragment>
-                              )
-                            })}
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                              {item.occurrences.map((occ, occIdx) => {
+                                const isActive = occ.rowNum === activeRowNum
+                                return (
+                                  <React.Fragment key={`${occ.rowNum}-${occIdx}`}>
+                                    {occIdx > 0 && !isSameStoreDup && (
+                                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedMutationRows((prev) => ({
+                                          ...prev,
+                                          [itemKey]: occ.rowNum,
+                                        }))
+                                      }
+                                      title="Klik untuk jadikan baris/toko ini sebagai data aktif"
+                                      className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                                        isActive
+                                          ? "bg-emerald-50/90 text-emerald-800 border-emerald-300 font-bold ring-1 ring-emerald-200"
+                                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      {occ.storeLabel} (Baris {occ.rowNum}
+                                      {isActive
+                                        ? isSameStoreDup
+                                          ? " • ✓ Baris Aktif"
+                                          : " • ✓ Toko Aktif"
+                                        : ""}
+                                      )
+                                    </button>
+                                  </React.Fragment>
+                                )
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -1608,17 +1678,21 @@ export const ImportPage: React.FC = () => {
                         <strong className="text-slate-900">{currentModule.label}</strong> lolos pengecekan tanpa typo, error format,
                         maupun duplikat di file &amp; database. Belum ada data yang disimpan sampai Anda
                         menekan tombol konfirmasi di bawah.
-                        {effectiveMutationSummary && effectiveMutationSummary.mutatedEmployeeCount > 0 && (
+                        {effectiveMutationSummary &&
+                          (effectiveMutationSummary.duplicateEmployeeCount ??
+                            effectiveMutationSummary.mutatedEmployeeCount) > 0 && (
                           <>
                             {" "}Termasuk{" "}
                             <strong className="text-slate-900">
-                              {effectiveMutationSummary.mutatedEmployeeCount} NIK mutasi lintas toko
+                              {effectiveMutationSummary.duplicateEmployeeCount ??
+                                effectiveMutationSummary.mutatedEmployeeCount}{" "}
+                              NIK duplikat/mutasi
                             </strong>{" "}
-                            → tercatat sebagai{" "}
+                            yang otomatis digabung menjadi{" "}
                             <strong className="text-slate-900">
-                              {effectiveMutationSummary.uniqueHeadcount} headcount aktif unik
+                              {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
                             </strong>{" "}
-                            (mengikuti toko pada baris terakhir).
+                            sesuai toko terpilih.
                           </>
                         )}
                       </p>
@@ -1793,14 +1867,19 @@ export const ImportPage: React.FC = () => {
             </h2>
             <p className="text-xs text-slate-600 max-w-xl mx-auto">{importResult.message}</p>
             {effectiveMutationSummary &&
-              effectiveMutationSummary.mutatedEmployeeCount > 0 &&
+              (effectiveMutationSummary.duplicateEmployeeCount ??
+                effectiveMutationSummary.mutatedEmployeeCount) > 0 &&
               !allFailedCompletely && (
                 <p className="text-[11px] text-sky-700 bg-sky-50/70 border border-sky-200/80 rounded-lg px-3 py-1.5 max-w-xl mx-auto">
                   Termasuk{" "}
-                  <strong>{effectiveMutationSummary.mutatedEmployeeCount} NIK mutasi lintas toko</strong>{" "}
-                  → tercatat sebagai{" "}
-                  <strong>{effectiveMutationSummary.uniqueHeadcount} headcount aktif unik</strong>{" "}
-                  di Dashboard (mengikuti toko pada baris terakhir di Excel).
+                  <strong>
+                    {effectiveMutationSummary.duplicateEmployeeCount ??
+                      effectiveMutationSummary.mutatedEmployeeCount}{" "}
+                    NIK duplikat/mutasi
+                  </strong>{" "}
+                  yang digabung otomatis → tercatat sebagai{" "}
+                  <strong>{effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif</strong>{" "}
+                  di Dashboard (tanpa data ganda).
                 </p>
               )}
             {(importResult.fileName || selectedFile) && (

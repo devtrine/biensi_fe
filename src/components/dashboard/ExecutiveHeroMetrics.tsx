@@ -9,13 +9,29 @@ interface ExecutiveHeroMetricsProps {
   selectedYear: string;
   selectedScope: 'corporate' | 'hq' | 'store';
   dashboardData?: any;
+  permissions?: {
+    employees?: boolean;
+    productivity?: boolean;
+  };
 }
 
 export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
   selectedYear,
   selectedScope,
   dashboardData,
+  permissions,
 }) => {
+  const showHeadcount = permissions?.employees ?? true;
+  const showProductivity = permissions?.productivity ?? true;
+  const visibleCardCount = (showHeadcount ? 1 : 0) + (showProductivity ? 2 : 0);
+  if (visibleCardCount === 0) return null;
+
+  const gridColsClass =
+    visibleCardCount === 1
+      ? 'grid-cols-1'
+      : visibleCardCount === 2
+        ? 'grid-cols-1 md:grid-cols-2'
+        : 'grid-cols-1 md:grid-cols-3';
   const apiDemo = dashboardData?.summary?.demographics;
   const apiProd = dashboardData?.summary?.productivity;
 
@@ -82,7 +98,8 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
   const storePct = totalCount > 0 ? ((storeCount / totalCount) * 100).toFixed(1) : '0';
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div className={`grid ${gridColsClass} gap-4`}>
+      {showHeadcount && (
       <div className="bg-[#0f131f] text-white p-5 rounded-2xl border border-slate-800 shadow-sm relative overflow-hidden flex flex-col justify-between group hover:border-slate-700 transition-all">
         <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 rounded-full blur-2xl pointer-events-none" />
 
@@ -139,7 +156,10 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
+      {showProductivity && (
+      <>
       <div className="bg-[#0f131f] text-white p-5 rounded-2xl border border-slate-800 shadow-sm relative overflow-hidden flex flex-col justify-between group hover:border-slate-700 transition-all">
         <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-600/5 rounded-full blur-2xl pointer-events-none" />
 
@@ -252,6 +272,8 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

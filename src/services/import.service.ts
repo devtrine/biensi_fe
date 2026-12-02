@@ -34,7 +34,7 @@ export const IMPORT_MODULES: ImportModuleOption[] = [
     validateModuleKey: "employees",
     periodMode: "STRICT_SINGLE",
     label: "Demografi Karyawan Toko",
-    description: "Impor demografi karyawan Store/Ritel (wajib 1 bulan & 1 sheet; NIK mutasi beda toko otomatis memakai baris terakhir sebagai toko aktif).",
+    description: "Impor demografi karyawan Store/Ritel (wajib 1 bulan & 1 sheet; NIK yang muncul lebih dari 1 kali otomatis digabung menjadi 1 headcount aktif).",
     endpoint: "/employees/import",
     category: "Karyawan",
     iconName: "Users",
@@ -214,12 +214,16 @@ export interface DemographyMutationOccurrence {
   rowNum: number
   sheetName: string
   storeLabel: string
+  salaryNum?: number | null
 }
 
 export interface DemographyMutationItem {
   employeeNo: string
   fullName: string
   periodKey: string
+  kind?: "STORE_TRANSFER" | "SAME_STORE_DUPLICATE"
+  selectionReason?: "PREV_MONTH_HISTORY" | "LAST_ROW" | "USER_SELECTED"
+  previousMonthStore?: string | null
   occurrences: DemographyMutationOccurrence[]
   originStores: string[]
   finalStore: string
@@ -230,6 +234,9 @@ export interface DemographyMutationSummary {
   totalValidRows: number
   uniqueHeadcount: number
   mutatedEmployeeCount: number
+  duplicateEmployeeCount?: number
+  storeTransferCount?: number
+  sameStoreDuplicateCount?: number
   extraRowCount: number
   items: DemographyMutationItem[]
 }
@@ -708,11 +715,16 @@ export async function inspectDemographyMutations(
 
     const items: DemographyMutationItem[] = []
     let extraRowCount = 0
+    let storeTransferCount = 0
+    let sameStoreDuplicateCount = 0
 
     for (const group of grouped.values()) {
       if (group.length < 2) continue
       const distinctStores = new Set(group.map((g) => g.storeKey))
-      if (distinctStores.size < 2) continue
+      const kind: "STORE_TRANSFER" | "SAME_STORE_DUPLICATE" =
+        distinctStores.size >= 2 ? "STORE_TRANSFER" : "SAME_STORE_DUPLICATE"
+      if (kind === "STORE_TRANSFER") storeTransferCount++
+      else sameStoreDuplicateCount++
 
       const finalRow = group[group.length - 1]
       const occurrences: DemographyMutationOccurrence[] = group.map((g) => ({
@@ -726,6 +738,8 @@ export async function inspectDemographyMutations(
         employeeNo: finalRow.empNo,
         fullName: finalRow.fullName,
         periodKey: finalRow.periodKey,
+        kind,
+        selectionReason: "LAST_ROW",
         occurrences,
         originStores: occurrences.slice(0, -1).map((o) => o.storeLabel),
         finalStore: finalRow.storeLabel,
@@ -738,7 +752,10 @@ export async function inspectDemographyMutations(
     return {
       totalValidRows: parsedRows.length,
       uniqueHeadcount: grouped.size,
-      mutatedEmployeeCount: items.length,
+      mutatedEmployeeCount: storeTransferCount,
+      duplicateEmployeeCount: items.length,
+      storeTransferCount,
+      sameStoreDuplicateCount,
       extraRowCount,
       items,
     }
@@ -830,7 +847,8 @@ export async function uploadToEndpoint(
   endpoint: string,
   file: File,
   confirmStep: number = 0,
-  allowReimport: boolean = false
+  allowReimport: boolean = false,
+  selectedRowOverrides?: Record<string, number>
 ): Promise<{
   success: boolean
   message: string
@@ -850,6 +868,9 @@ export async function uploadToEndpoint(
   }
   if (allowReimport) {
     formData.append("allowReimport", "true")
+  }
+  if (selectedRowOverrides && Object.keys(selectedRowOverrides).length > 0) {
+    formData.append("selectedRowOverrides", JSON.stringify(selectedRowOverrides))
   }
 
   const queryParts: string[] = []
@@ -1058,7 +1079,8 @@ export async function executeImport(
   onProgress?: (currentModule: string, index: number, total: number) => void,
   resolvedEndpoint?: string,
   confirmStep: number = 0,
-  allowReimport: boolean = false
+  allowReimport: boolean = false,
+  selectedRowOverrides?: Record<string, number>
 ): Promise<ImportResponseSummary> {
   if (targetKey === "auto") {
     return await importAllModules(file, onProgress)
@@ -1079,7 +1101,7 @@ export async function executeImport(
     const res =
       mod.key === "sp" && !resolvedEndpoint
         ? await uploadSpCombined(file, confirmStep, allowReimport)
-        : await uploadToEndpoint(targetEndpoint, file, confirmStep, allowReimport)
+        : await uploadToEndpoint(targetEndpoint, file, confirmStep, allowReimport, selectedRowOverrides)
 
     const isOk = res.success !== false
     const needsReimportConfirm = Boolean(res.requiresReimportConfirmation)

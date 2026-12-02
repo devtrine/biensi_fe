@@ -20,6 +20,31 @@ interface Phase1MetricsTableProps {
   dashboardData?: any;
   spYearFilter?: string;
   onSpYearFilterChange?: (val: string) => void;
+  permissions?: {
+    employees?: boolean;
+    productivity?: boolean;
+    turnover?: boolean;
+    attendance?: boolean;
+    disciplinary?: boolean;
+    industrialRelation?: boolean;
+    recruitment?: boolean;
+    compliance?: boolean;
+    canExport?: boolean;
+  };
+}
+
+function getRequiredModuleForMetric(m: { no: number | string; category: string }): string {
+  if (m.no === 3) return 'productivity';
+  if (m.no === 5) return 'turnover';
+  if (m.no === 25) return 'compliance';
+  if (m.no === 26) return 'industrialRelation';
+  if (m.no === 27) return 'disciplinary';
+  if (m.category === 'Employee Productivity') return 'productivity';
+  if (m.category === 'Attendance Dashboard') return 'attendance';
+  if (m.category === 'Recruitment Dashboard') return 'recruitment';
+  if (m.category === 'Industrial Relation') return 'industrialRelation';
+  if (m.category === 'KPI Dashboard Completion') return 'dashboard';
+  return 'employees';
 }
 
 function fmtRatePct(rawRate: any): string | null {
@@ -43,6 +68,7 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
   dashboardData,
   spYearFilter = 'ALL',
   onSpYearFilterChange,
+  permissions,
 }) => {
   const [searchQuery, setSearchQuery] = usePersistedState<string>(
     'biensi:filter:metricsTable:search',
@@ -1031,9 +1057,29 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
     return Array.from(years).sort((a, b) => b - a);
   }, [dashboardData, selectedYear]);
 
-  const filteredMetrics = computedMetrics
+  const canExportCsv = permissions?.canExport ?? true;
+
+  const permittedMetrics = useMemo(() => {
+    return computedMetrics.filter((m) => {
+      const mod = getRequiredModuleForMetric(m);
+      if (mod === 'dashboard') return true;
+      const permVal = permissions?.[mod as keyof typeof permissions];
+      return permVal ?? true;
+    });
+  }, [computedMetrics, permissions]);
+
+  const visibleCategories = useMemo(() => {
+    return [
+      'Semua',
+      ...categories.slice(1).filter((cat) => permittedMetrics.some((m) => m.category === cat)),
+    ];
+  }, [permittedMetrics]);
+
+  const effectiveCategory = visibleCategories.includes(selectedCategory) ? selectedCategory : 'Semua';
+
+  const filteredMetrics = permittedMetrics
     .filter((m) => {
-      const matchesCategory = selectedCategory === 'Semua' || m.category === selectedCategory;
+      const matchesCategory = effectiveCategory === 'Semua' || m.category === effectiveCategory;
       const matchesSearch =
         m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         m.formulae.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1052,6 +1098,7 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
     });
 
   const handleExportCSV = () => {
+    if (!canExportCsv) return;
     const headers = ['No', 'Kategori', 'Nama Metrik', 'Formula', 'Target', 'Total Corporate', 'HQ', 'Store', 'Status'];
     const rows = filteredMetrics.map(m => [
       m.no,
@@ -1101,14 +1148,16 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
             />
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-colors shadow-2xs cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">Ekspor CSV</span>
-          </button>
+          {canExportCsv && (
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-colors shadow-2xs cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span className="hidden sm:inline">Ekspor CSV</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1117,12 +1166,12 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1.5">
             KATEGORI:
           </span>
-          {categories.map((cat) => (
+          {visibleCategories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${selectedCategory === cat
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${effectiveCategory === cat
                 ? 'bg-slate-900 text-white font-semibold shadow-2xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}

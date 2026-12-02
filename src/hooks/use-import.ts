@@ -60,12 +60,14 @@ export function useImportExcel() {
       resolvedEndpoint,
       confirmStep = 0,
       allowReimport = false,
+      selectedRowOverrides,
     }: {
       targetKey: string
       file: File
       resolvedEndpoint?: string
       confirmStep?: number
       allowReimport?: boolean
+      selectedRowOverrides?: Record<string, number>
     }) => {
       setProgressPercent(15)
       setProgressStep("Mengirim berkas terverifikasi ke server...")
@@ -80,7 +82,8 @@ export function useImportExcel() {
         },
         resolvedEndpoint,
         confirmStep,
-        allowReimport
+        allowReimport,
+        selectedRowOverrides
       )
 
       setProgressPercent(100)

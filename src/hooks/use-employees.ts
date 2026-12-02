@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import * as employeeService from "../services/employee.service"
 import type { CreateEmployeePayload } from "../types/employee"
 
-export function useEmployees(search?: string) {
+export function useEmployees(search?: string, enabled: boolean = true) {
   return useQuery({
     queryKey: ["employees", search],
     queryFn: () => employeeService.getEmployees(search),
+    enabled,
     staleTime: 1000 * 30,
   })
 }
