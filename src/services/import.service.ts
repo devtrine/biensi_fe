@@ -45,7 +45,7 @@ export const IMPORT_MODULES: ImportModuleOption[] = [
     validateModuleKey: "movement",
     periodMode: "MULTI_CONFIRM",
     label: "Turnover & Pergerakan Karyawan",
-    description: "Impor catatan turnover voluntary dan non-voluntary, resign SOP, PHK, efisiensi, dan habis kontrak.",
+    description: "Impor catatan turnover voluntary & non-voluntary (kolom Bulan & Tahun wajib sesuai dengan Tanggal Resign/Habis Kontrak).",
     endpoint: "/movement/bulk-upload",
     category: "Turnover",
     iconName: "TrendingDown",
@@ -768,6 +768,8 @@ function extractErrorList(payload: any): string[] {
   const rawErrors =
     payload?.errors ||
     payload?.errorList ||
+    payload?.rowErrors ||
+    payload?.issues?.rowErrors ||
     payload?.data?.errors ||
     payload?.data?.errorList
 

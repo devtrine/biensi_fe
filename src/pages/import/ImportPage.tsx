@@ -392,9 +392,18 @@ export const ImportPage: React.FC = () => {
   const validationIssueGroups = useMemo(() => {
     if (!validationReport?.issues) return []
     const { headerErrors, rowErrors, fileDuplicates, dbDuplicates } = validationReport.issues
+    const allRowErrors = rowErrors || []
+    const periodMismatchErrors = allRowErrors.filter((m) => /Kolom (periode|Tahun)/i.test(m))
+    const otherRowErrors = allRowErrors.filter((m) => !/Kolom (periode|Tahun)/i.test(m))
     return [
       { key: "header", title: "Error Header / Typo Kolom", items: headerErrors || [], tone: "red" as const },
-      { key: "row", title: "Error Data / Format Baris", items: rowErrors || [], tone: "red" as const },
+      {
+        key: "periodMismatch",
+        title: "Ketidaksesuaian Periode (Bulan/Tahun vs Tanggal Resign)",
+        items: periodMismatchErrors,
+        tone: "red" as const,
+      },
+      { key: "row", title: "Error Data / Format Baris", items: otherRowErrors, tone: "red" as const },
       {
         key: "fileDup",
         title:
@@ -971,6 +980,22 @@ export const ImportPage: React.FC = () => {
             </div>
           )}
 
+          {selectedModuleKey === "movement" && (
+            <div className="p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-amber-500/80 bg-slate-50/70 flex items-start gap-2.5 text-xs text-slate-700">
+              <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 leading-relaxed">
+                <div className="font-bold text-slate-900">
+                  Validasi Ketat Periode vs Tanggal Resign
+                </div>
+                <p className="text-slate-600">
+                  Kolom <strong className="text-slate-800">Bulan</strong> dan{" "}
+                  <strong className="text-slate-800">Tahun</strong> wajib sesuai dengan{" "}
+                  <strong className="text-slate-800">Tanggal Resign/Habis Kontrak</strong> pada setiap baris. Jika tidak cocok, impor akan ditolak otomatis agar data turnover tidak melenceng ke periode lain.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -1079,7 +1104,7 @@ export const ImportPage: React.FC = () => {
                   Memeriksa Berkas Excel (Dry-Run Validation)...
                 </div>
                 <div className="text-slate-500 mt-0.5">
-                  Mengecek typo header, format kolom, duplikat internal berkas, serta duplikat terhadap database. Belum ada data yang disimpan.
+                  Mengecek typo header, format kolom, konsistensi periode (Bulan/Tahun vs Tanggal Resign), duplikat internal berkas, serta duplikat terhadap database. Belum ada data yang disimpan.
                 </div>
               </div>
             </div>
@@ -2046,7 +2071,7 @@ export const ImportPage: React.FC = () => {
               Kemungkinan Penyebab:
             </span>
             <ul className="list-disc list-inside text-slate-600 text-[11px] space-y-1 pl-1">
-              <li>Terdapat typo, kolom wajib kosong, atau duplikat baru di database saat konfirmasi.</li>
+              <li>Terdapat typo, kolom wajib kosong, ketidaksesuaian kolom Bulan/Tahun dengan Tanggal Resign, atau duplikat baru di database saat konfirmasi.</li>
               <li>Format lembar kerja tidak sesuai dengan templat modul terpilih.</li>
               <li>Sesi login telah berakhir.</li>
             </ul>
