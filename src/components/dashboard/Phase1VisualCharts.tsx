@@ -805,9 +805,8 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
 
   const isTurnoverOptimal = turnoverNum <= 3.0;
 
-  const totalTurnoverCount = turnoverKpi?.totalYtd ?? 0;
   const monthlyTurnoverCount = turnoverKpi?.monthlyTurnover ?? 0;
-  const hasTurnoverMovements = totalTurnoverCount > 0 || monthlyTurnoverCount > 0;
+  const hasTurnoverMovements = monthlyTurnoverCount > 0;
 
   const voluntaryPct = hasTurnoverMovements && turnoverKpi?.voluntaryPercentage
     ? (String(turnoverKpi.voluntaryPercentage).endsWith('%')
@@ -821,7 +820,7 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
 
   const invReasons = dashboardData?.turnoverAndRetention?.deepDive?.involuntaryClassification || [];
   const volReasons = dashboardData?.turnoverAndRetention?.deepDive?.voluntaryTopReasons || [];
-  const denominator = totalTurnoverCount > 0 ? totalTurnoverCount : (monthlyTurnoverCount > 0 ? monthlyTurnoverCount : 1);
+  const denominator = monthlyTurnoverCount > 0 ? monthlyTurnoverCount : 1;
   const turnoverColors = ['#C8102E', '#F59E0B', '#3B82F6', '#8B5CF6', '#64748B'];
   const turnoverReasons = [...volReasons, ...invReasons].slice(0, 5).map((item: any, idx: number) => ({
     reason: item.name,
@@ -1307,7 +1306,7 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
 
             <div className="space-y-2 mt-4 text-sm">
               <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">
-                Kategori Alasan PHK / Resign
+                Kategori Alasan PHK / Resign ({monthlyTurnoverCount} Orang)
               </span>
               {turnoverReasons.length > 0 ? (
                 turnoverReasons.map((item, idx) => (
