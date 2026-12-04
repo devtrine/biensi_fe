@@ -990,7 +990,7 @@ export const ImportPage: React.FC = () => {
                 <p className="text-slate-600">
                   Kolom <strong className="text-slate-800">Bulan</strong> dan{" "}
                   <strong className="text-slate-800">Tahun</strong> wajib sesuai dengan{" "}
-                  <strong className="text-slate-800">Tanggal Resign/Habis Kontrak</strong> pada setiap baris. Jika tidak cocok, impor akan ditolak otomatis agar data turnover tidak melenceng ke periode lain.
+                  <strong className="text-slate-800">Tanggal Resign/Habis Kontrak</strong> pada setiap baris. Jika tidak cocok, impor akan ditolak otomatis agar data turnover tidak melenceng ke periode lain. Impor ulang pada periode yang sama otomatis memperbarui data yang cocok dan membersihkan baris sisa/duplikat lama untuk periode &amp; skop tersebut (HO/Store).
                 </p>
               </div>
             </div>

@@ -261,7 +261,7 @@ export const DashboardPage: React.FC = () => {
       : 0
     const turnover = modulePermissions.turnover
       ? dashboardResponse.turnoverAndRetention?.overview?.kpi?.monthlyTurnover ||
-        (dashboardResponse.turnoverAndRetention as any)?.overview?.kpi?.totalYtd ||
+        dashboardResponse.turnoverAndRetention?.overview?.kpi?.totalYtd ||
         0
       : 0
     const disputes = modulePermissions.industrialRelation

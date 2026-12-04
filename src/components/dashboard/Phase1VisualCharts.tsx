@@ -15,6 +15,7 @@ import {
   Factory,
 } from 'lucide-react';
 import { resolveProductivityMetrics } from '../../lib/productivity';
+import { resolveTurnoverMetrics } from '../../lib/turnover';
 
 interface Phase1VisualChartsProps {
   selectedYear: string;
@@ -790,44 +791,14 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
   const avgTenureDisplay = apiDemo?.avgTenureYears ?? apiDemo?.avgTenure ?? 0;
   const tenureOver3Count = tenureCounts.slice(2).reduce((sum, n) => sum + n, 0);
 
-  const turnoverKpi = dashboardData?.turnoverAndRetention?.overview?.kpi;
-  const rawTurnoverRate =
-    dashboardData?.summary?.retention?.turnoverRate ??
-    turnoverKpi?.monthlyTurnoverRate ??
-    turnoverKpi?.annualTurnoverRate;
-
-  const parsedTurnoverRate = rawTurnoverRate != null ? parseFloat(String(rawTurnoverRate)) : 0;
-  const turnoverNum = isNaN(parsedTurnoverRate) ? 0 : parsedTurnoverRate;
-
-  const turnoverRateDisplay = rawTurnoverRate != null && rawTurnoverRate !== ''
-    ? (String(rawTurnoverRate).endsWith('%') ? String(rawTurnoverRate) : `${turnoverNum.toFixed(1)}%`)
-    : '0.0%';
-
-  const isTurnoverOptimal = turnoverNum <= 3.0;
-
-  const monthlyTurnoverCount = turnoverKpi?.monthlyTurnover ?? 0;
-  const hasTurnoverMovements = monthlyTurnoverCount > 0;
-
-  const voluntaryPct = hasTurnoverMovements && turnoverKpi?.voluntaryPercentage
-    ? (String(turnoverKpi.voluntaryPercentage).endsWith('%')
-        ? turnoverKpi.voluntaryPercentage
-        : `${turnoverKpi.voluntaryPercentage}%`)
-    : '0.0%';
-
-  const nonVoluntaryPct = hasTurnoverMovements && turnoverKpi?.voluntaryPercentage
-    ? `${Math.max(0, 100 - parseFloat(String(turnoverKpi.voluntaryPercentage))).toFixed(1)}%`
-    : '0.0%';
-
-  const invReasons = dashboardData?.turnoverAndRetention?.deepDive?.involuntaryClassification || [];
-  const volReasons = dashboardData?.turnoverAndRetention?.deepDive?.voluntaryTopReasons || [];
-  const denominator = monthlyTurnoverCount > 0 ? monthlyTurnoverCount : 1;
-  const turnoverColors = ['#C8102E', '#F59E0B', '#3B82F6', '#8B5CF6', '#64748B'];
-  const turnoverReasons = [...volReasons, ...invReasons].slice(0, 5).map((item: any, idx: number) => ({
-    reason: item.name,
-    count: item.count,
-    pct: hasTurnoverMovements ? Number(((item.count / denominator) * 100).toFixed(1)) : 0,
-    color: turnoverColors[idx % turnoverColors.length]
-  }));
+  const {
+    turnoverRateDisplay,
+    isTurnoverOptimal,
+    monthlyTurnoverCount,
+    voluntaryPct,
+    nonVoluntaryPct,
+    reasons: turnoverReasons,
+  } = resolveTurnoverMetrics(dashboardData);
 
   const resolvedProd = resolveProductivityMetrics(dashboardData, selectedScope);
   const netSalesPerFte = resolvedProd.active.revenuePerFte > 0
@@ -1309,13 +1280,18 @@ export const Phase1VisualCharts: React.FC<Phase1VisualChartsProps> = ({
                 Kategori Alasan PHK / Resign ({monthlyTurnoverCount} Orang)
               </span>
               {turnoverReasons.length > 0 ? (
-                turnoverReasons.map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-slate-50/70">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color || '#64748B' }} />
+                turnoverReasons.map((item) => (
+                  <div key={item.reason} className="flex items-center justify-between p-2 rounded-lg bg-slate-50/70 gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color || '#64748B' }} />
                       <span className="text-slate-800 font-medium text-sm">{item.reason}</span>
+                      {item.voluntaryCount > 0 && item.involuntaryCount > 0 && (
+                        <span className="text-[11px] font-mono text-slate-500">
+                          ({item.voluntaryCount} Sukarela • {item.involuntaryCount} Perusahaan)
+                        </span>
+                      )}
                     </div>
-                    <span className="font-mono font-bold text-slate-900 tabular-nums text-sm">
+                    <span className="font-mono font-bold text-slate-900 tabular-nums text-sm shrink-0">
                       {item.count} <span className="text-slate-500 font-normal text-xs">({item.pct}%)</span>
                     </span>
                   </div>

@@ -119,17 +119,73 @@ export interface ScopeBreakdown {
   store: ScopeGroup
 }
 
+export interface TurnoverReasonItem {
+  name: string
+  count: number
+}
+
+export interface TurnoverScopeSplit {
+  total: number
+  voluntary: number
+  nonVoluntary: number
+  voluntaryPct: string
+  nonVoluntaryPct: string
+}
+
+export interface TurnoverRecentLog {
+  name: string
+  position: string
+  unit?: string
+  reason: string
+  effectiveDate: string
+  tenure: string
+  clearanceStatus: string
+}
+
+export interface TurnoverDeepDive {
+  voluntaryTopReasons: TurnoverReasonItem[]
+  involuntaryClassification: TurnoverReasonItem[]
+  recentLogs?: TurnoverRecentLog[]
+}
+
 export interface TurnoverOverview {
   kpi: {
     monthlyTurnover: number
-    ytdTurnover: number
-    voluntaryCount: number
-    involuntaryCount: number
-    turnoverRate: string
+    totalYtd?: number
+    ytdTurnover?: number
+    voluntaryTotal?: number
+    voluntaryCount?: number
+    involuntaryCount?: number
+    voluntaryPercentage?: string
+    monthlyTurnoverRate?: string
+    annualTurnoverRate?: string
+    turnoverRate?: string
   }
-  trend: {
+  monthlyTrend?: Array<{ month: string; voluntary: number; nonVoluntary: number }>
+  positionSpeed?: TurnoverReasonItem[]
+  scopeBreakdown?: {
+    corporate: TurnoverScopeSplit
+    hq: TurnoverScopeSplit
+    store: TurnoverScopeSplit
+  }
+  trend?: {
     monthly: Array<{ month: string; voluntary: number; nonVoluntary: number }>
   }
+}
+
+export interface TurnoverAndRetention {
+  overview?: TurnoverOverview
+  deepDive?: TurnoverDeepDive
+  contractWatch?: {
+    expiringCount?: number
+    expiringByScope?: {
+      corporate: number
+      hq: number
+      store: number
+    }
+    expiringList?: Array<Record<string, unknown>>
+  }
+  [key: string]: unknown
 }
 
 export interface ComplianceScopeSummary {
@@ -265,10 +321,12 @@ export interface DashboardSummary {
     hq?: AttendanceAggregateItem | null
     store?: AttendanceAggregateItem | null
   }
-  turnoverAndRetention?: {
-    overview?: TurnoverOverview
-    contractWatch?: any
+  retention?: {
+    totalResigned: number
+    turnoverRate: string
+    annualTurnoverRate: string
   }
+  turnoverAndRetention?: TurnoverAndRetention
   industrialAndSp?: IndustrialAndSp
 }
 
@@ -312,11 +370,7 @@ export interface MainDashboardResponse {
   availableYears?: number[]
   summary: DashboardSummary
   storePerformance?: StorePerformance
-  turnoverAndRetention?: {
-    overview?: TurnoverOverview
-    contractWatch?: unknown
-    [key: string]: unknown
-  }
+  turnoverAndRetention?: TurnoverAndRetention
   industrialAndSp?: IndustrialAndSp
   compliance?: CompliancePermits
   attendanceHistory?: AttendanceAggregateItem[]
