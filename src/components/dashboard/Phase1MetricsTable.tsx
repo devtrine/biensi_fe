@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { usePersistedState } from '../../hooks/use-persisted-state';
 import { phase1Metrics } from '../../data/phase1Data';
 import {
@@ -80,8 +80,6 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
     'Semua',
     (v): v is string => typeof v === 'string'
   );
-  const [sortField] = useState<'no' | 'name' | 'category'>('no');
-  const [sortDirection] = useState<'asc' | 'desc'>('asc');
 
   const categories = [
     'Semua',
@@ -1087,15 +1085,7 @@ export const Phase1MetricsTable: React.FC<Phase1MetricsTableProps> = ({
         m.category.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     })
-    .sort((a, b) => {
-      if (sortField === 'no') {
-        return sortDirection === 'asc' ? parseFloat(String(a.no)) - parseFloat(String(b.no)) : parseFloat(String(b.no)) - parseFloat(String(a.no));
-      }
-      if (sortField === 'name') {
-        return sortDirection === 'asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
-      }
-      return sortDirection === 'asc' ? a.category.localeCompare(b.category) : b.category.localeCompare(a.category);
-    });
+    .sort((a, b) => parseFloat(String(a.no)) - parseFloat(String(b.no)));
 
   const handleExportCSV = () => {
     if (!canExportCsv) return;

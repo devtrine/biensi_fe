@@ -9,21 +9,6 @@ import {
   PRODUCTION_TEMPLATE_FILENAME,
 } from "../lib/productionTemplate"
 
-export function autoFitColumns(rows: any[][], minWidth = 12): { wch: number }[] {
-  const colWidths: number[] = []
-  rows.forEach((row) => {
-    if (!Array.isArray(row)) return
-    row.forEach((cell, colIdx) => {
-      let cellLen = 0
-      if (cell !== null && cell !== undefined) {
-        cellLen = String(cell).length
-      }
-      colWidths[colIdx] = Math.max(colWidths[colIdx] || minWidth, Math.min(cellLen + 3, 60))
-    })
-  })
-  return colWidths.map((w) => ({ wch: Math.max(w || minWidth, minWidth) }))
-}
-
 export const RECRUITMENT_KPI_TEMPLATE_ROWS: any[][] = [
   ["MONITORING REKRUTMEN & KPI COMPLETION 2026"],
   ["PT BIPA BIENSI FESYENINDO"],
