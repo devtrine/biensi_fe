@@ -2,7 +2,6 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   executeImport,
-  getImportHistory,
   getImportYearlyStatus,
   validateImportFile,
   type ImportResponseSummary,
@@ -15,15 +14,6 @@ export function useImportYearlyStatus(moduleCode: string, year: number) {
     queryKey: ["importYearlyStatus", moduleCode, year],
     queryFn: () => getImportYearlyStatus(moduleCode, year),
     enabled: Boolean(moduleCode) && Boolean(year),
-    staleTime: 1000 * 30,
-    refetchOnWindowFocus: false,
-  })
-}
-
-export function useImportHistory(moduleCode?: string, year?: number) {
-  return useQuery({
-    queryKey: ["importHistory", moduleCode, year],
-    queryFn: () => getImportHistory(moduleCode, year),
     staleTime: 1000 * 30,
     refetchOnWindowFocus: false,
   })

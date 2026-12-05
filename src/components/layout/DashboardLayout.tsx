@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import { Sidebar } from '../../components/layout/Sidebar'
-import { Topbar } from '../../components/layout/Topbar'
-import { SearchModal } from '../../components/ui/SearchModal'
+import { Sidebar } from './Sidebar'
+import { Topbar } from './Topbar'
+import { SearchModal } from '../ui/SearchModal'
 
 export const DashboardLayout: React.FC = () => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)

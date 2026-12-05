@@ -1,5 +1,7 @@
+import type { ExcelRow } from "./templateRows"
+
 // Auto-generated from user provided template data
-export const DEMOGRAFI_HO_TEMPLATE_ROWS: any[][] = [
+export const DEMOGRAFI_HO_TEMPLATE_ROWS: ExcelRow[] = [
   [
     "Employee No",
     "No",
@@ -1124,7 +1126,7 @@ export const DEMOGRAFI_HO_TEMPLATE_ROWS: any[][] = [
   ]
 ];
 
-export const DEMOGRAFI_TOKO_TEMPLATE_ROWS: any[][] = [
+export const DEMOGRAFI_TOKO_TEMPLATE_ROWS: ExcelRow[] = [
   [
     "Employee No",
     "No",

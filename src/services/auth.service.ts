@@ -17,6 +17,7 @@ export async function logout(): Promise<void> {
   try {
     await api.post("/auth/logout")
   } catch {
+    // Ignore logout API error; always clear local session
   } finally {
     localStorage.removeItem("token")
     localStorage.removeItem("user")
@@ -36,20 +37,4 @@ export async function updateProfile(payload: FormData | Partial<UserProfile>): P
     isFormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
   )
   return data.data
-}
-
-export async function ensureAuth(): Promise<string | null> {
-  const token = localStorage.getItem("token")
-  if (token && token !== "undefined" && token !== "null") {
-    return token
-  }
-  try {
-    const res = await login({
-      email: "hr.manager@company.com",
-      password: "password123",
-    })
-    return res.token
-  } catch {
-    return null
-  }
 }

@@ -1,19 +1,7 @@
 import type ExcelJS from "exceljs"
+import { MONTH_NAMES_ID } from "./months"
 
-export const PRODUCTION_MONTH_OPTIONS = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-] as const
+export const PRODUCTION_MONTH_OPTIONS = MONTH_NAMES_ID
 
 export const PRODUCTION_TEMPLATE_FILENAME = "Template_Realisasi_Produksi.xlsx"
 

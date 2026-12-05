@@ -10,7 +10,6 @@ import {
 } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useCurrentUser, useLogout } from "../../hooks/use-auth"
-import { QuestNavigatorModal } from "../ui/QuestNavigatorModal"
 
 interface TopbarProps {
   onToggleSidebar: () => void
@@ -22,7 +21,6 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenSearch,
 }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false)
-  const [showQuestNavigator, setShowQuestNavigator] = useState(false)
 
   const { data: profile } = useCurrentUser()
   const logoutMutation = useLogout()
@@ -137,11 +135,6 @@ export const Topbar: React.FC<TopbarProps> = ({
           )}
         </div>
       </div>
-
-      <QuestNavigatorModal
-        isOpen={showQuestNavigator}
-        onClose={() => setShowQuestNavigator(false)}
-      />
     </header>
   )
 }

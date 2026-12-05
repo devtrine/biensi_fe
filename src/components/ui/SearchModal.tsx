@@ -4,6 +4,23 @@ import { useNavigate } from "react-router-dom"
 import { useEmployees } from "../../hooks/use-employees"
 import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
+import type { Employee } from "../../types/employee"
+
+interface SearchEmployeeItem {
+  id: string
+  name: string
+  position: string
+  department: string
+  avatar: string
+}
+
+type EmployeeSearchSource = Employee & {
+  name?: string
+  photoUrl?: string
+}
+
+const DEFAULT_EMPLOYEE_AVATAR =
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
 
 interface SearchModalProps {
   isOpen: boolean
@@ -38,14 +55,14 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   if (!isOpen) return null
 
-  const displayEmployees =
+  const displayEmployees: SearchEmployeeItem[] =
     canViewEmployees && Array.isArray(apiEmployees) && apiEmployees.length > 0
-      ? apiEmployees.slice(0, 6).map((emp: any) => ({
+      ? apiEmployees.slice(0, 6).map((emp: EmployeeSearchSource) => ({
           id: emp.employeeNo || emp.id,
-          name: emp.fullName || emp.name,
-          position: emp.position?.name || emp.position || 'Associate',
-          department: emp.department?.name || emp.store?.storeName || emp.department || 'HQ',
-          avatar: emp.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          name: emp.fullName || emp.name || "-",
+          position: emp.position?.name || "Associate",
+          department: emp.department?.name || emp.store?.storeName || "HQ",
+          avatar: emp.photoUrl || DEFAULT_EMPLOYEE_AVATAR,
         }))
       : []
 
@@ -83,7 +100,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 Karyawan & Rekan Kerja
               </div>
               <div className="space-y-1">
-                {displayEmployees.map((emp: any) => (
+                {displayEmployees.map((emp) => (
                   <div
                     key={emp.id}
                     onClick={() => {
