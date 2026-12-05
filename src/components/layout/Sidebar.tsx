@@ -55,22 +55,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, isCollapsed = false, o
 
   const isPathActive = (itemPath: string) => {
     const current = location.pathname;
-    if (itemPath === '/dashboard') {
-      return current === '/' || current === '/dashboard';
-    }
-    if (itemPath === '/import') {
-      return current === '/import';
-    }
-    if (itemPath === '/users') {
-      return current === '/users';
-    }
-    if (itemPath === '/roles') {
-      return current === '/roles';
-    }
-    if (itemPath === '/setting') {
-      return current === '/setting' || current === '/settings';
-    }
-
+    if (itemPath === '/dashboard') return current === '/' || current === '/dashboard';
+    if (itemPath === '/setting') return current === '/setting' || current === '/settings';
     return current === itemPath;
   };
 

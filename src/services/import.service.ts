@@ -1,6 +1,15 @@
-import * as XLSX from "xlsx"
+import axios from "axios"
 import { api } from "../lib/api/client"
+import {
+  inspectDemographyMutations,
+  type DemographyMutationItem,
+  type DemographyMutationOccurrence,
+  type DemographyMutationSummary,
+} from "../lib/demographyParser"
 import type { ApiResponse } from "../types/api"
+
+export { inspectDemographyMutations }
+export type { DemographyMutationItem, DemographyMutationOccurrence, DemographyMutationSummary }
 
 export type ImportPeriodMode = "STRICT_SINGLE" | "MULTI_CONFIRM" | "MULTI_DIRECT"
 
@@ -192,55 +201,6 @@ export interface ImportYearlyStatusResponse {
   months: ImportMonthStatus[]
 }
 
-export interface ImportHistoryItem {
-  id: string
-  module: string | null
-  periodId: string | null
-  periodYear: number | null
-  periodMonth: number | null
-  fileName: string
-  sourceType: string | null
-  status: string | null
-  totalRows: number | null
-  successRows: number | null
-  failedRows: number | null
-  startedAt: string | null
-  completedAt: string | null
-  createdAt: string | null
-  period?: { id: string; year: number; month: number } | null
-}
-
-export interface DemographyMutationOccurrence {
-  rowNum: number
-  sheetName: string
-  storeLabel: string
-  salaryNum?: number | null
-}
-
-export interface DemographyMutationItem {
-  employeeNo: string
-  fullName: string
-  periodKey: string
-  kind?: "STORE_TRANSFER" | "SAME_STORE_DUPLICATE"
-  selectionReason?: "PREV_MONTH_HISTORY" | "LAST_ROW" | "USER_SELECTED"
-  previousMonthStore?: string | null
-  occurrences: DemographyMutationOccurrence[]
-  originStores: string[]
-  finalStore: string
-  finalRowNum: number
-}
-
-export interface DemographyMutationSummary {
-  totalValidRows: number
-  uniqueHeadcount: number
-  mutatedEmployeeCount: number
-  duplicateEmployeeCount?: number
-  storeTransferCount?: number
-  sameStoreDuplicateCount?: number
-  extraRowCount: number
-  items: DemographyMutationItem[]
-}
-
 export interface ImportValidationReport {
   success: boolean
   dryRun: boolean
@@ -300,489 +260,78 @@ export interface ImportResponseSummary {
   errors?: string[]
 }
 
-const DEMOGRAFI_MONTH_MAP: Record<string, number> = {
-  jan: 1, januari: 1, january: 1,
-  feb: 2, februari: 2, february: 2, peb: 2,
-  mar: 3, maret: 3, march: 3,
-  apr: 4, april: 4,
-  mei: 5, may: 5,
-  jun: 6, juni: 6, june: 6,
-  jul: 7, juli: 7, july: 7,
-  agu: 8, agustus: 8, aug: 8, august: 8, agt: 8,
-  sep: 9, september: 9, sept: 9,
-  okt: 10, oktober: 10, oct: 10, october: 10,
-  nov: 11, november: 11, nop: 11,
-  des: 12, desember: 12, dec: 12, december: 12,
-}
-
-const normHeaderKey = (v: unknown): string =>
-  String(v ?? "")
-    .replace(/\u00A0/g, " ")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .toLowerCase()
-
-const getRowValByAliases = (row: Record<string, unknown>, ...aliases: string[]): unknown => {
-  const keys = Object.keys(row)
-  for (const alias of aliases) {
-    const target = normHeaderKey(alias)
-    const match = keys.find((k) => normHeaderKey(k) === target)
-    if (
-      match !== undefined &&
-      row[match] !== undefined &&
-      row[match] !== null &&
-      String(row[match]).trim() !== ""
-    ) {
-      return row[match]
-    }
-  }
-  return undefined
-}
-
-const cleanDemographyStoreName = (val: unknown): string | null => {
-  if (val === undefined || val === null) return null
-  const s = String(val).replace(/\u00A0/g, " ").trim().toUpperCase()
-  if (!s) return null
-  const ignore = [
-    "-", "TOTAL", "HO", "PUSAT", "KANTOR PUSAT", "HEAD OFFICE",
-    "N/A", "NA", "0", "NONE", "SEMUA", "NULL",
-  ]
-  if (
-    ignore.includes(s) ||
-    s.startsWith("HO ") ||
-    s.startsWith("HO-") ||
-    s.includes("HEAD OFFICE") ||
-    s.includes("KANTOR PUSAT")
-  ) {
-    return null
-  }
-  return s.replace(/\s+/g, " ")
-}
-
-const detectMonthYearFromLabel = (text: string): { year: number | null; month: number | null } | null => {
-  if (!text) return null
-  const lower = text.toLowerCase()
-  let year: number | null = null
-  const matchYear = lower.match(/\b(20[2-3]\d)\b/) || lower.match(/\b(20\d{2})\b/)
-  if (matchYear) year = parseInt(matchYear[1], 10)
-
-  let month: number | null = null
-  const sorted = Object.entries(DEMOGRAFI_MONTH_MAP).sort((a, b) => b[0].length - a[0].length)
-  for (const [mName, mNum] of sorted) {
-    if (new RegExp(`(?<![a-z])${mName}(?![a-z])`).test(lower)) {
-      month = mNum
-      break
-    }
-  }
-  return !month && !year ? null : { year, month }
-}
-
-const parseDemographyPeriodKey = (
-  rawMonth: unknown,
-  rawYear: unknown,
-  fallback: { year: number; month: number }
-): string => {
-  let month: number | null = null
-  let year: number | null = null
-
-  if (rawMonth instanceof Date && !isNaN(rawMonth.getTime()) && rawMonth.getFullYear() >= 2020) {
-    return `${rawMonth.getFullYear()}-${String(rawMonth.getMonth() + 1).padStart(2, "0")}`
-  }
-  if (typeof rawMonth === "number" && rawMonth >= 30000 && rawMonth <= 100000) {
-    const d = new Date(Math.round((rawMonth - 25569) * 86400 * 1000))
-    if (!isNaN(d.getTime()) && d.getUTCFullYear() >= 2020) {
-      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
-    }
-  }
-
-  if (rawYear !== undefined && rawYear !== null && String(rawYear).trim() !== "") {
-    const yrStr = String(rawYear).trim()
-    const yrMatch = yrStr.match(/\b(20\d{2})\b/)
-    if (yrMatch) {
-      year = parseInt(yrMatch[1], 10)
-    } else {
-      const yrNum = parseInt(yrStr, 10)
-      if (!isNaN(yrNum)) year = yrNum < 100 ? 2000 + yrNum : yrNum
-    }
-  }
-
-  if (rawMonth !== undefined && rawMonth !== null && String(rawMonth).trim() !== "") {
-    const mStr = String(rawMonth).trim().toLowerCase()
-    if (!year) {
-      const yrIn = mStr.match(/\b(20\d{2})\b/)
-      if (yrIn) year = parseInt(yrIn[1], 10)
-    }
-    const sorted = Object.entries(DEMOGRAFI_MONTH_MAP).sort((a, b) => b[0].length - a[0].length)
-    for (const [mName, mNum] of sorted) {
-      if (new RegExp(`(?<![a-z])${mName}(?![a-z])`).test(mStr)) {
-        month = mNum
-        break
-      }
-    }
-    if (!month) {
-      const iso = mStr.match(/^20\d{2}[-/](\d{1,2})$/)
-      if (iso) {
-        month = parseInt(iso[1], 10)
-      } else if (/^\d{1,2}$/.test(mStr)) {
-        const mNum = parseInt(mStr, 10)
-        if (mNum >= 1 && mNum <= 12) month = mNum
-      }
-    }
-  }
-
-  const finalYear = year && year >= 2020 && year <= 2100 ? year : fallback.year
-  const finalMonth = month && month >= 1 && month <= 12 ? month : fallback.month
-  return `${finalYear}-${String(finalMonth).padStart(2, "0")}`
-}
-
-const CELL_KEY_REGEX = /^([A-Z]+)(\d+)$/
-
-const decodeColIndexClient = (colLetters: string): number => {
-  let idx = 0
-  for (let i = 0; i < colLetters.length; i++) {
-    idx = idx * 26 + (colLetters.charCodeAt(i) - 64)
-  }
-  return idx - 1
-}
-
-const isMeaningfulCellClient = (cell: XLSX.CellObject | undefined): boolean => {
-  if (!cell || cell.t === "z") return false
-  if (cell.t === "e") return true
-  const val = cell.v !== undefined ? cell.v : cell.w
-  if (val === undefined || val === null) return false
-  if (typeof val === "number") return !Number.isNaN(val)
-  if (typeof val === "string") return val.replace(/\u00A0/g, " ").trim() !== ""
-  return true
-}
-
-const trimWorksheetRangeClient = (sheet: XLSX.WorkSheet | undefined): void => {
-  if (!sheet || (sheet as any)._trimmed) return
-  const rowCellKeys = new Map<number, string[]>()
-  const colCellKeys = new Map<number, string[]>()
-
-  for (const key of Object.keys(sheet)) {
-    if (key.startsWith("!")) continue
-    const match = CELL_KEY_REGEX.exec(key)
-    if (!match) continue
-    if (!isMeaningfulCellClient(sheet[key] as XLSX.CellObject)) {
-      delete sheet[key]
-      continue
-    }
-    const colIdx = decodeColIndexClient(match[1])
-    const rowIdx = parseInt(match[2], 10) - 1
-    if (!rowCellKeys.has(rowIdx)) rowCellKeys.set(rowIdx, [])
-    rowCellKeys.get(rowIdx)!.push(key)
-    if (!colCellKeys.has(colIdx)) colCellKeys.set(colIdx, [])
-    colCellKeys.get(colIdx)!.push(key)
-  }
-
-  if (rowCellKeys.size === 0) {
-    delete sheet["!ref"]
-    Object.defineProperty(sheet, "_trimmed", { value: true, configurable: true })
-    return
-  }
-
-  const sortedRows = Array.from(rowCellKeys.keys()).sort((a, b) => a - b)
-  let maxRow = sortedRows[sortedRows.length - 1]
-  for (let i = 1; i < sortedRows.length; i++) {
-    if (sortedRows[i] - sortedRows[i - 1] > 1000) {
-      const trailingRows = sortedRows.slice(i)
-      if (
-        trailingRows.length <= 5 &&
-        trailingRows.every((r) => (rowCellKeys.get(r)?.length || 0) <= 3)
-      ) {
-        for (const r of trailingRows) {
-          for (const k of rowCellKeys.get(r) || []) delete sheet[k]
-          rowCellKeys.delete(r)
-        }
-        maxRow = sortedRows[i - 1]
-      }
-      break
-    }
-  }
-
-  const activeColKeys = new Map<number, string[]>()
-  for (const [cIdx, keys] of colCellKeys.entries()) {
-    const remaining = keys.filter((k) => Object.prototype.hasOwnProperty.call(sheet, k))
-    if (remaining.length > 0) activeColKeys.set(cIdx, remaining)
-  }
-  const sortedCols = Array.from(activeColKeys.keys()).sort((a, b) => a - b)
-  if (sortedCols.length === 0) {
-    delete sheet["!ref"]
-    Object.defineProperty(sheet, "_trimmed", { value: true, configurable: true })
-    return
-  }
-  let maxCol = sortedCols[sortedCols.length - 1]
-  for (let i = 1; i < sortedCols.length; i++) {
-    if (sortedCols[i] - sortedCols[i - 1] > 50) {
-      const trailingCols = sortedCols.slice(i)
-      if (
-        trailingCols.length <= 3 &&
-        trailingCols.every((c) => (activeColKeys.get(c)?.length || 0) <= 3)
-      ) {
-        for (const c of trailingCols) {
-          for (const k of activeColKeys.get(c) || []) delete sheet[k]
-          activeColKeys.delete(c)
-        }
-        maxCol = sortedCols[i - 1]
-      }
-      break
-    }
-  }
-
-  let origStartRow = 0
-  let origStartCol = 0
-  if (sheet["!ref"]) {
-    try {
-      const decoded = XLSX.utils.decode_range(sheet["!ref"])
-      origStartRow = decoded.s.r
-      origStartCol = decoded.s.c
-    } catch {
-      origStartRow = 0
-      origStartCol = 0
-    }
-  }
-  sheet["!ref"] = XLSX.utils.encode_range({
-    s: { r: Math.min(origStartRow, sortedRows[0]), c: Math.min(origStartCol, sortedCols[0]) },
-    e: { r: maxRow, c: maxCol },
-  })
-  Object.defineProperty(sheet, "_trimmed", { value: true, configurable: true })
-}
-
-const peekSheetRowsClient = (
-  sheet: XLSX.WorkSheet | undefined,
-  maxRows: number = 10,
-  maxCols: number = 50
-): any[][] => {
-  if (!sheet || !sheet["!ref"]) return []
-  const orig = XLSX.utils.decode_range(sheet["!ref"])
-  return XLSX.utils.sheet_to_json<any[]>(sheet, {
-    header: 1,
-    range: {
-      s: orig.s,
-      e: {
-        r: Math.min(orig.e.r, orig.s.r + Math.max(0, maxRows - 1)),
-        c: Math.min(orig.e.c, orig.s.c + Math.max(0, maxCols - 1)),
-      },
-    },
-  })
-}
-
-/**
- * Inspeksi client-side untuk mendeteksi 1 NIK yang muncul di >1 toko dalam bulan yang sama (kasus mutasi).
- * Mengikuti aturan backend: baris paling bawah di Excel menjadi toko aktif akhir pada bulan tersebut.
- */
-export async function inspectDemographyMutations(
-  file: File
-): Promise<DemographyMutationSummary | null> {
-  try {
-    const buffer = await file.arrayBuffer()
-    const workbook = XLSX.read(buffer, {
-      type: "array",
-      cellHTML: false,
-      cellFormula: false,
-      cellStyles: false,
-      sheetRows: 50000,
-    })
-    if (!workbook.SheetNames || workbook.SheetNames.length === 0) return null
-    for (const name of workbook.SheetNames) {
-      trimWorksheetRangeClient(workbook.Sheets[name])
-    }
-
-    let targetSheets = workbook.SheetNames.filter((name) => {
-      const l = name.toLowerCase()
-      return l.includes("demografi") || l.includes("karyawan") || l.includes("pegawai")
-    })
-    if (targetSheets.length === 0) {
-      targetSheets = workbook.SheetNames.filter((name) => {
-        const l = name.toLowerCase()
-        if (
-          [
-            "turnover", "kehadiran", "sales", "fraud", "kasus",
-            "phase", "wlkp", "critical", "visual", "panduan",
-          ].some((k) => l.includes(k))
-        ) {
-          return false
-        }
-        const preview = peekSheetRowsClient(workbook.Sheets[name], 6)
-        const flat = preview.flat().map(normHeaderKey).join(" ")
-        return flat.includes("employeeno") || flat.includes("namakaryawan") || flat.includes("nik")
-      })
-    }
-    if (targetSheets.length === 0) targetSheets = [workbook.SheetNames[0]]
-
-    const now = new Date()
-    const filePeriodHint = detectMonthYearFromLabel(file.name)
-
-    interface ParsedMutationRow {
-      empNo: string
-      fullName: string
-      periodKey: string
-      storeKey: string
-      storeLabel: string
-      rowNum: number
-      sheetName: string
-    }
-
-    const parsedRows: ParsedMutationRow[] = []
-
-    for (const sheetName of targetSheets) {
-      const sheet = workbook.Sheets[sheetName]
-      trimWorksheetRangeClient(sheet)
-      if (!sheet || !sheet["!ref"]) continue
-      const matrix = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1 })
-      if (matrix.length === 0) continue
-
-      let headerRowIdx = -1
-      for (let r = 0; r < Math.min(10, matrix.length); r++) {
-        const rowNorm = (matrix[r] || []).map(normHeaderKey)
-        if (rowNorm.some((c) => ["employeeno", "nik", "idkaryawan", "namakaryawan"].includes(c))) {
-          headerRowIdx = r
-          break
-        }
-      }
-      if (headerRowIdx === -1) continue
-
-      const titleHint = detectMonthYearFromLabel(
-        matrix.slice(0, Math.min(6, matrix.length)).flat().join(" ")
-      )
-      const sheetHint = detectMonthYearFromLabel(sheetName)
-      const fallbackPeriod = {
-        year: sheetHint?.year || titleHint?.year || filePeriodHint?.year || now.getFullYear(),
-        month: sheetHint?.month || titleHint?.month || filePeriodHint?.month || now.getMonth() + 1,
-      }
-
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { range: headerRowIdx })
-      rows.forEach((row, idx) => {
-        const rowNum =
-          typeof (row as any).__rowNum__ === "number"
-            ? (row as any).__rowNum__ + 1
-            : headerRowIdx + 2 + idx
-        const rawEmpNo = getRowValByAliases(row, "employeeno", "nik", "idkaryawan")
-        const rawName = getRowValByAliases(row, "namakaryawan", "nama", "name")
-        const empNoClean = String(rawEmpNo ?? "")
-          .trim()
-          .replace(/^['"`\s]+/, "")
-          .toUpperCase()
-        const nameClean = String(rawName ?? "")
-          .replace(/\u00A0/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .toUpperCase()
-
-        if (!empNoClean && !nameClean) return
-        if (
-          ["TOTAL", "SUM", "SUBTOTAL", "RATA-RATA", "1"].includes(empNoClean) &&
-          (!nameClean || nameClean === "TOTAL" || /^\d+$/.test(nameClean))
-        ) {
-          return
-        }
-        if (/^\d+$/.test(empNoClean) && /^\d+$/.test(nameClean)) return
-        if (empNoClean.length < 3) return
-
-        const rawBulan = getRowValByAliases(
-          row, "bulan", "month", "periode", "period", "bulantahun", "cutoff", "tanggal"
-        )
-        const rawTahun = getRowValByAliases(row, "tahun", "year", "periode", "period", "bulantahun")
-        const periodKey = parseDemographyPeriodKey(rawBulan, rawTahun, fallbackPeriod)
-
-        const store = cleanDemographyStoreName(
-          getRowValByAliases(row, "namatoko", "store", "storename", "showroom", "toko")
-        )
-        const storeKey = store || "HO"
-        const storeLabel = store || "HO (Kantor Pusat)"
-
-        parsedRows.push({
-          empNo: empNoClean,
-          fullName: nameClean || `KARYAWAN ${empNoClean}`,
-          periodKey,
-          storeKey,
-          storeLabel,
-          rowNum,
-          sheetName,
-        })
-      })
-    }
-
-    if (parsedRows.length === 0) return null
-
-    const grouped = new Map<string, ParsedMutationRow[]>()
-    for (const r of parsedRows) {
-      const k = `${r.empNo}|${r.periodKey}`
-      const list = grouped.get(k)
-      if (list) list.push(r)
-      else grouped.set(k, [r])
-    }
-
-    const items: DemographyMutationItem[] = []
-    let extraRowCount = 0
-    let storeTransferCount = 0
-    let sameStoreDuplicateCount = 0
-
-    for (const group of grouped.values()) {
-      if (group.length < 2) continue
-      const distinctStores = new Set(group.map((g) => g.storeKey))
-      const kind: "STORE_TRANSFER" | "SAME_STORE_DUPLICATE" =
-        distinctStores.size >= 2 ? "STORE_TRANSFER" : "SAME_STORE_DUPLICATE"
-      if (kind === "STORE_TRANSFER") storeTransferCount++
-      else sameStoreDuplicateCount++
-
-      const finalRow = group[group.length - 1]
-      const occurrences: DemographyMutationOccurrence[] = group.map((g) => ({
-        rowNum: g.rowNum,
-        sheetName: g.sheetName,
-        storeLabel: g.storeLabel,
-      }))
-
-      extraRowCount += group.length - 1
-      items.push({
-        employeeNo: finalRow.empNo,
-        fullName: finalRow.fullName,
-        periodKey: finalRow.periodKey,
-        kind,
-        selectionReason: "LAST_ROW",
-        occurrences,
-        originStores: occurrences.slice(0, -1).map((o) => o.storeLabel),
-        finalStore: finalRow.storeLabel,
-        finalRowNum: finalRow.rowNum,
-      })
-    }
-
-    if (items.length === 0) return null
-
-    return {
-      totalValidRows: parsedRows.length,
-      uniqueHeadcount: grouped.size,
-      mutatedEmployeeCount: storeTransferCount,
-      duplicateEmployeeCount: items.length,
-      storeTransferCount,
-      sameStoreDuplicateCount,
-      extraRowCount,
-      items,
-    }
-  } catch {
-    return null
+type UploadRawResponse = Record<string, unknown> & {
+  success?: boolean
+  message?: string
+  code?: string
+  fileName?: string
+  periods?: DetectedPeriodItem[]
+  requiresConfirmation?: boolean
+  requiresReimportConfirmation?: boolean
+  reimportWarning?: ReimportWarningInfo | null
+  confirmStep?: number
+  totalConfirmSteps?: number
+  data?: {
+    fileName?: string
+    periods?: DetectedPeriodItem[]
+    period?: DetectedPeriodItem
   }
 }
 
-function extractErrorList(payload: any): string[] {
+function asRecord(val: unknown): Record<string, unknown> | null {
+  return val && typeof val === "object" ? (val as Record<string, unknown>) : null
+}
+
+function extractErrorList(payload: unknown): string[] {
+  const rec = asRecord(payload)
+  if (!rec) return []
+  const issuesRec = asRecord(rec.issues)
+  const dataRec = asRecord(rec.data)
+
   const rawErrors =
-    payload?.errors ||
-    payload?.errorList ||
-    payload?.rowErrors ||
-    payload?.issues?.rowErrors ||
-    payload?.data?.errors ||
-    payload?.data?.errorList
+    rec.errors ??
+    rec.errorList ??
+    rec.rowErrors ??
+    issuesRec?.rowErrors ??
+    dataRec?.errors ??
+    dataRec?.errorList
 
   if (!Array.isArray(rawErrors)) return []
   return rawErrors
     .map((item) => {
       if (typeof item === "string") return item.trim()
-      if (item && typeof item === "object") {
-        return item.message || item.error || JSON.stringify(item)
+      const itemRec = asRecord(item)
+      if (itemRec) {
+        if (typeof itemRec.message === "string") return itemRec.message
+        if (typeof itemRec.error === "string") return itemRec.error
+        return JSON.stringify(itemRec)
       }
       return String(item ?? "").trim()
     })
     .filter(Boolean)
+}
+
+function getAxiosErrorDetails(err: unknown): {
+  status?: number
+  data?: unknown
+  message?: string
+} {
+  if (axios.isAxiosError(err)) {
+    const respData = asRecord(err.response?.data)
+    const msg =
+      typeof respData?.message === "string"
+        ? respData.message
+        : err.message
+    return {
+      status: err.response?.status,
+      data: err.response?.data,
+      message: msg,
+    }
+  }
+  if (err instanceof Error) {
+    return { message: err.message }
+  }
+  return {}
 }
 
 function hasFailureCount(message?: string): boolean {
@@ -808,10 +357,12 @@ async function postDryRun(
       )
     }
     return { ...data, resolvedEndpoint: commitEndpoint }
-  } catch (err: any) {
-    if (err?.response?.status === 404) {
+  } catch (err: unknown) {
+    const { status } = getAxiosErrorDetails(err)
+    if (status === 404) {
       throw new Error(
-        "Endpoint validasi (/import/validate) belum aktif di backend. Silakan restart server backend terlebih dahulu."
+        "Endpoint validasi (/import/validate) belum aktif di backend. Silakan restart server backend terlebih dahulu.",
+        { cause: err }
       )
     }
     throw err
@@ -838,6 +389,7 @@ export async function validateImportFile(
         return rekapReport
       }
     } catch {
+      // Fallback to primary detailReport when SP rekap dry-run is unavailable
     }
     return detailReport
   }
@@ -883,7 +435,7 @@ export async function uploadToEndpoint(
       ? `${endpoint}${endpoint.includes("?") ? "&" : "?"}${queryParts.join("&")}`
       : endpoint
 
-  const { data } = await api.post<ApiResponse<any> & Record<string, any>>(targetUrl, formData, {
+  const { data } = await api.post<UploadRawResponse>(targetUrl, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   })
 
@@ -904,7 +456,7 @@ export async function uploadToEndpoint(
     periods: rawPeriods,
     requiresConfirmation: Boolean(data?.requiresConfirmation),
     requiresReimportConfirmation,
-    reimportWarning: (data?.reimportWarning as ReimportWarningInfo | undefined) ?? null,
+    reimportWarning: data?.reimportWarning ?? null,
     confirmStep: data?.confirmStep,
     totalConfirmSteps: data?.totalConfirmSteps,
     errors: errorsList.length > 0 ? errorsList : undefined,
@@ -975,14 +527,13 @@ async function uploadSpCombined(
       if (res.errors && res.errors.length > 0) {
         errors.push(...res.errors)
       }
-    } catch (err: any) {
-      const respErrors = extractErrorList(err?.response?.data)
+    } catch (err: unknown) {
+      const { data: respData, message } = getAxiosErrorDetails(err)
+      const respErrors = extractErrorList(respData)
       if (respErrors.length > 0) {
         errors.push(...respErrors.map((e) => `[${item.label}] ${e}`))
       } else {
-        errors.push(
-          `[${item.label}] ${err?.response?.data?.message || err?.message || "Gagal memproses"}`
-        )
+        errors.push(`[${item.label}] ${message || "Gagal memproses"}`)
       }
     }
   }
@@ -1047,9 +598,10 @@ export async function importAllModules(
       if (modErrors && modErrors.length > 0) {
         allErrors.push(...modErrors.map((e) => `[${mod.label}] ${e}`))
       }
-    } catch (err: any) {
-      const respErrors = extractErrorList(err?.response?.data)
-      const errMsg = err?.response?.data?.message || err?.message || "Gagal memproses modul ini"
+    } catch (err: unknown) {
+      const { data: respData, message } = getAxiosErrorDetails(err)
+      const respErrors = extractErrorList(respData)
+      const errMsg = message || "Gagal memproses modul ini"
       const modErrors = respErrors.length > 0 ? respErrors : [errMsg]
 
       results.push({
@@ -1103,7 +655,13 @@ export async function executeImport(
     const res =
       mod.key === "sp" && !resolvedEndpoint
         ? await uploadSpCombined(file, confirmStep, allowReimport)
-        : await uploadToEndpoint(targetEndpoint, file, confirmStep, allowReimport, selectedRowOverrides)
+        : await uploadToEndpoint(
+            targetEndpoint,
+            file,
+            confirmStep,
+            allowReimport,
+            selectedRowOverrides
+          )
 
     const isOk = res.success !== false
     const needsReimportConfirm = Boolean(res.requiresReimportConfirmation)
@@ -1143,10 +701,11 @@ export async function executeImport(
       ],
       errors: modErrors,
     }
-  } catch (err: any) {
-    const respErrors = extractErrorList(err?.response?.data)
+  } catch (err: unknown) {
+    const { data: respData, message } = getAxiosErrorDetails(err)
+    const respErrors = extractErrorList(respData)
     if (respErrors.length > 0) {
-      const errMsg = err?.response?.data?.message || err?.message || "Gagal memproses modul ini"
+      const errMsg = message || "Gagal memproses modul ini"
       return {
         success: false,
         message: errMsg,
@@ -1175,19 +734,4 @@ export async function getImportYearlyStatus(
     `/import/status?module=${encodeURIComponent(moduleCode)}&year=${year}`
   )
   return data.data
-}
-
-export async function getImportHistory(
-  moduleCode?: string,
-  year?: number,
-  limit: number = 20
-): Promise<ImportHistoryItem[]> {
-  const params = new URLSearchParams()
-  if (moduleCode) params.append("module", moduleCode)
-  if (year) params.append("year", String(year))
-  params.append("limit", String(limit))
-  const { data } = await api.get<ApiResponse<ImportHistoryItem[]>>(
-    `/import/history?${params.toString()}`
-  )
-  return Array.isArray(data?.data) ? data.data : []
 }

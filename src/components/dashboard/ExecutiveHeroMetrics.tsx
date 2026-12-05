@@ -4,11 +4,12 @@ import {
   resolveProductionMetrics,
   resolveProductivityMetrics,
 } from '../../lib/productivity';
+import type { MainDashboardResponse } from '../../types/dashboard';
 
 interface ExecutiveHeroMetricsProps {
   selectedYear: string;
   selectedScope: 'corporate' | 'hq' | 'store';
-  dashboardData?: any;
+  dashboardData?: MainDashboardResponse | null;
   permissions?: {
     employees?: boolean;
     productivity?: boolean;
@@ -72,14 +73,14 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
   const isStoreScope = selectedScope === 'store';
   const showProductionOutputHeadline = !isStoreScope && prod.hasProductionData && prod.productionHeadcount > 0;
 
-  const cmtRatio = prod.ratioText;
-  const cmtRatioDecimal = `(${prod.ratioDecimal.toFixed(2)})`;
+  const supplyChainRatio = prod.ratioText;
+  const supplyChainRatioDecimal = `(${prod.ratioDecimal.toFixed(2)})`;
   const isTargetAchieved = prod.isTargetAchieved;
-  const cmtTargetStatus = isStoreScope
+  const supplyChainTargetStatus = isStoreScope
     ? 'Non-Supply Chain'
     : (isTargetAchieved ? 'Target Tercapai' : 'Target Evaluasi');
 
-  const cmtEfficiencyText = apiProd?.cmtEfficiency != null
+  const supplyChainEfficiencyText = apiProd?.cmtEfficiency != null
     ? `vs tahun lalu: ${apiProd.cmtEfficiency >= 0 ? '+' : ''}${apiProd.cmtEfficiency}% Efisiensi Supply Chain`
     : isStoreScope
       ? 'Jaringan Toko Ritel Non-Supply Chain'
@@ -89,7 +90,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           ? `vs target: ≤ ${prod.targetDecimal} (As per Budget)`
           : `vs target: > ${prod.targetDecimal} (Evaluasi)`;
 
-  const cmtFteDisplay = `${prod.productionHeadcount} FTE`;
+  const supplyChainFteDisplay = `${prod.productionHeadcount} FTE`;
   const productionQtyDisplay = prod.hasProductionData
     ? `${prod.productionQty.toLocaleString('id-ID')} Unit`
     : 'Belum diinput';
@@ -226,7 +227,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
               </span>
             </div>
             <span className="px-2.5 py-1 rounded text-xs font-mono font-bold bg-purple-950/60 text-purple-300 border border-purple-800/40 tracking-wider">
-              {showProductionOutputHeadline ? cmtRatio : `Target ${prod.targetDecimal}`}
+              {showProductionOutputHeadline ? supplyChainRatio : `Target ${prod.targetDecimal}`}
             </span>
           </div>
 
@@ -241,9 +242,9 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
             ) : (
               <>
                 <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
-                  {cmtRatio}
+                  {supplyChainRatio}
                 </span>
-                <span className="text-sm text-purple-300 font-mono font-medium">{cmtRatioDecimal}</span>
+                <span className="text-sm text-purple-300 font-mono font-medium">{supplyChainRatioDecimal}</span>
               </>
             )}
           </div>
@@ -251,9 +252,9 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           <div className="mt-2.5 flex items-center gap-2 text-xs">
             <span className={`inline-flex items-center gap-0.5 font-mono font-semibold text-sm ${isTargetAchieved ? 'text-emerald-400' : isStoreScope ? 'text-slate-400' : 'text-amber-400'}`}>
               <CheckCircle2 className="w-4 h-4" />
-              {cmtTargetStatus}
+              {supplyChainTargetStatus}
             </span>
-            <span className="text-slate-300 text-xs font-medium">{cmtEfficiencyText}</span>
+            <span className="text-slate-300 text-xs font-medium">{supplyChainEfficiencyText}</span>
           </div>
         </div>
 
@@ -261,7 +262,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">
             <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">TENAGA KERJA SUPPLY CHAIN</span>
             <span className="text-base font-bold font-mono text-white tabular-nums">
-              {cmtFteDisplay}
+              {supplyChainFteDisplay}
             </span>
           </div>
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">

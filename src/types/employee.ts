@@ -52,21 +52,3 @@ export interface Employee {
   position?: Position
   store?: Store
 }
-
-export interface CreateEmployeePayload {
-  employeeNo: string
-  fullName: string
-  gender?: string
-  birthDate?: string
-  divisionId?: number
-  departmentId?: number
-  positionId?: number
-  storeId?: number
-  employmentType?: string
-  joinDate: string
-  endDate?: string
-  status?: string
-  baseSalary?: number
-  bpjsKetenagakerjaan?: boolean
-  bpjsKesehatan?: boolean
-}

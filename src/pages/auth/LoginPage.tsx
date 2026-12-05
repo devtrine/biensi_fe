@@ -15,7 +15,6 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [successInfo, setSuccessInfo] = useState<string | null>(null)
 
   const navigate = useNavigate()
   const loginMutation = useLogin()
@@ -23,7 +22,6 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
-    setSuccessInfo(null)
 
     const finalEmail = email.trim() || 'hr.manager@company.com'
     const finalPassword = password || 'password123'
@@ -103,13 +101,6 @@ export const LoginPage: React.FC = () => {
               <div className="w-full mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
                 <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {successInfo && (
-              <div className="w-full mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span>{successInfo}</span>
               </div>
             )}
 

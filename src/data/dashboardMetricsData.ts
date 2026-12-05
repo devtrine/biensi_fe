@@ -1,4 +1,4 @@
-export interface Phase1Metric {
+export interface DashboardMetric {
   no: number | string;
   category: 
     | 'Employee Demografi' 
@@ -23,7 +23,7 @@ export interface Phase1Metric {
   statusLabel?: string;
   criticalQuest?: string;
 }
-export const phase1Metrics: Phase1Metric[] = [
+export const dashboardMetricsCatalog: DashboardMetric[] = [
   {
     no: 1,
     category: 'Employee Demografi',
