@@ -33,10 +33,3 @@ export interface LoginResponse {
   token: string
   user: User
 }
-
-export interface UpdateProfilePayload {
-  name?: string
-  email?: string
-  phoneNumber?: string
-  photoUrl?: string
-}

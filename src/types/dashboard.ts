@@ -1,18 +1,115 @@
+export interface CostBreakdownItem {
+  name: string
+  division?: string
+  parentDivision?: string
+  headcount?: number
+  budgetCost?: number
+  budget?: number
+  actualCost?: number
+  actual?: number
+}
+
+export interface HeadcountTrajectoryItem {
+  year: number
+  month: number
+  store?: number
+  hq?: number
+  total?: number
+}
+
+export interface PositionGroupStat {
+  avgAge?: number
+  avgTenure?: number
+  count?: number
+}
+
+export interface ScopeBpjsSubSummary {
+  registered?: number
+  registeredPct?: number
+  unregisteredPct?: number
+}
+
+export interface ScopeBpjsSummary {
+  total?: number
+  registeredPct?: number
+  unregisteredPct?: number
+  registeredTK?: number
+  registeredKes?: number
+  registeredEither?: number
+  registeredTKPct?: number
+  unregisteredTKPct?: number
+  registeredKesPct?: number
+  unregisteredKesPct?: number
+  ketenagakerjaan?: ScopeBpjsSubSummary
+  kesehatan?: ScopeBpjsSubSummary
+}
+
+export interface StoreLeaderboardItem {
+  storeName: string
+  storeType?: string
+  region?: string
+  netSales?: number
+  labourCostRatio?: string
+}
+
+export interface RecruitmentScopeMetrics {
+  requested?: number
+  fulfilled?: number
+  rate?: string | number
+  avgTimeToHire?: number
+  costPerHire?: number
+  turnoverUnder1Year?: number
+}
+
+export interface RecruitmentMetrics {
+  fulfilled?: number
+  target?: number
+  avgTimeToHire?: number
+  costPerHire?: number
+  turnoverUnder1Year?: number
+  byScope?: {
+    corporate?: RecruitmentScopeMetrics
+    hq?: RecruitmentScopeMetrics
+    store?: RecruitmentScopeMetrics
+  }
+}
+
+export interface KpiScopeMetrics {
+  total?: number
+  completed?: number
+}
+
+export interface KpiMetrics {
+  total?: number
+  completed?: number
+  completionRate?: string | number
+  byScope?: {
+    corporate?: KpiScopeMetrics
+    hq?: KpiScopeMetrics
+    store?: KpiScopeMetrics
+  }
+}
+
 export interface Demographics {
   totalHeadcount: number
   hqHeadcount: number
   storeHeadcount: number
   avgAgeAtPeriod: number
+  avgAge?: number
   avgTenureYears: number
+  avgTenure?: number
+  headcountGrowth?: number | string | null
   leaderToStaffRatio: string
+  leaderStaffRatio?: string
+  headcountTrajectory?: HeadcountTrajectoryItem[]
   distribution: {
     byDivision?: Record<string, number>
     byDepartment?: Record<string, number>
-    byGender?: Record<string, number>
+    byGender?: Record<string, number | undefined>
     byEmploymentType?: Record<string, number>
     byEmployeeLevel?: Record<string, number> | Array<{ level: string; count: number; percentage?: number }>
-    byAgeBracket?: Record<string, number>
-    byTenureBracket?: Record<string, number>
+    byAgeBracket?: ScopeGroup["byAgeBracket"]
+    byTenureBracket?: ScopeGroup["byTenureBracket"]
   }
 }
 
@@ -46,9 +143,10 @@ export interface Productivity {
   salesPerFte?: number
   salesMultiplier?: number
   payrollToSalesRatio?: number
-  costByDivision?: any[]
-  costByDepartment?: any[]
-  costByEmploymentType?: any[]
+  salesGrowth?: number | null
+  costByDivision?: CostBreakdownItem[]
+  costByDepartment?: CostBreakdownItem[]
+  costByEmploymentType?: CostBreakdownItem[]
 }
 
 export interface ScopeGroup {
@@ -75,12 +173,21 @@ export interface ScopeGroup {
   byTenureBracket?: {
     under1Year?: number
     tenure1To3Years?: number
+    year1To3?: number
     tenure3To5Years?: number
+    year3To5?: number
     tenure5To7Years?: number
     tenure7To10Years?: number
     over10Years?: number
     over5Years?: number
   }
+  byPositionGroup?: {
+    staff?: PositionGroupStat
+    leader?: PositionGroupStat
+    management?: PositionGroupStat
+  }
+  byEmployeeLevel14?: Record<string, number>
+  bpjs?: ScopeBpjsSummary
   byLevelStandard?: {
     bodPlus?: number
     manager?: number
@@ -299,6 +406,7 @@ export interface IndustrialAndSp {
     corporate: { total: number; selesai: number; bipartit: number; mediasi: number; phi?: number }
     hq: { total: number; selesai: number; bipartit: number; mediasi: number; phi?: number }
     store: { total: number; selesai: number; bipartit: number; mediasi: number; phi?: number }
+    trend?: string | number
   }
   overdueContracts?: {
     corporate: number
@@ -317,6 +425,7 @@ export interface DashboardSummary {
   demographics?: Demographics
   productivity?: Productivity
   scopeBreakdown?: ScopeBreakdown
+  headcountTrajectory?: HeadcountTrajectoryItem[]
   attendanceByScope?: {
     hq?: AttendanceAggregateItem | null
     store?: AttendanceAggregateItem | null
@@ -349,7 +458,7 @@ export interface StorePerformance {
     showroom?: string
     counter?: string
   }
-  storeLeaderboard?: Array<Record<string, unknown>>
+  storeLeaderboard?: StoreLeaderboardItem[]
 }
 
 export interface ProductionHistoryItem {
@@ -368,11 +477,14 @@ export interface MainDashboardResponse {
     scope: string
   }
   availableYears?: number[]
+  headcountTrajectory?: HeadcountTrajectoryItem[]
   summary: DashboardSummary
   storePerformance?: StorePerformance
   turnoverAndRetention?: TurnoverAndRetention
   industrialAndSp?: IndustrialAndSp
   compliance?: CompliancePermits
+  recruitment?: RecruitmentMetrics
+  kpi?: KpiMetrics
   attendanceHistory?: AttendanceAggregateItem[]
   productionHistory?: ProductionHistoryItem[]
 }

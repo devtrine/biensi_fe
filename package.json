@@ -10,9 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
-    "@mui/material": "^9.5.0",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.104.3",
     "antd": "^6.6.7",
@@ -24,7 +21,6 @@
     "react-apexcharts": "^2.1.1",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",
-    "recharts": "^3.10.1",
     "tailwindcss": "^4.3.3",
     "xlsx": "^0.18.5"
   },

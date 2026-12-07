@@ -14,9 +14,8 @@ import {
   Filter,
 } from "lucide-react"
 import { ExecutiveHeroMetrics } from "../../components/dashboard/ExecutiveHeroMetrics"
-import { Phase1VisualCharts } from "../../components/dashboard/Phase1VisualCharts"
-import { Phase1MetricsTable } from "../../components/dashboard/Phase1MetricsTable"
-import { QuickActionsModal } from "../../components/ui/QuickActionsModal"
+import { ExecutiveVisualCharts } from "../../components/dashboard/ExecutiveVisualCharts"
+import { ExecutiveMetricsTable } from "../../components/dashboard/ExecutiveMetricsTable"
 import { AccessDeniedCard } from "../../components/ui/AccessDeniedCard"
 import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
@@ -27,21 +26,9 @@ import {
   useReportingPeriods,
 } from "../../hooks/use-dashboard"
 import { hasPersistedKey, usePersistedState } from "../../hooks/use-persisted-state"
-
-const MONTHS = [
-  { id: "1", label: "01 - Januari", name: "Januari" },
-  { id: "2", label: "02 - Februari", name: "Februari" },
-  { id: "3", label: "03 - Maret", name: "Maret" },
-  { id: "4", label: "04 - April", name: "April" },
-  { id: "5", label: "05 - Mei", name: "Mei" },
-  { id: "6", label: "06 - Juni", name: "Juni" },
-  { id: "7", label: "07 - Juli", name: "Juli" },
-  { id: "8", label: "08 - Agustus", name: "Agustus" },
-  { id: "9", label: "09 - September", name: "September" },
-  { id: "10", label: "10 - Oktober", name: "Oktober" },
-  { id: "11", label: "11 - November", name: "November" },
-  { id: "12", label: "12 - Desember", name: "Desember" },
-]
+import { MONTH_OPTIONS } from "../../lib/months"
+import type { CostBreakdownItem } from "../../types/dashboard"
+import type { Department, Division } from "../../types/employee"
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate()
@@ -122,8 +109,6 @@ export const DashboardPage: React.FC = () => {
     "Semua Area (Barat & Timur)",
     (v): v is string => typeof v === "string"
   )
-  const [quickActionsOpen, setQuickActionsOpen] = useState(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false)
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false)
@@ -153,7 +138,7 @@ export const DashboardPage: React.FC = () => {
         setSelectedMonth(String(sorted[0]))
       }
     }
-  }, [availableMonthsSet, selectedMonth, userManuallyPickedMonth])
+  }, [availableMonthsSet, selectedMonth, userManuallyPickedMonth, setSelectedMonth])
 
   const {
     data: dashboardResponse,
@@ -290,7 +275,7 @@ export const DashboardPage: React.FC = () => {
     const demoDivs = dashboardResponse?.summary?.demographics?.distribution?.byDivision || {}
 
     if (costDivs.length > 0) {
-      costDivs.forEach((d: any) => {
+      costDivs.forEach((d: CostBreakdownItem) => {
         list.push({ name: d.name, count: d.headcount })
       })
     } else if (Object.keys(demoDivs).length > 0) {
@@ -298,7 +283,7 @@ export const DashboardPage: React.FC = () => {
         list.push({ name, count: Number(count) })
       })
     } else if (divisionsData && divisionsData.length > 0) {
-      divisionsData.forEach((d: any) => {
+      divisionsData.forEach((d: Division) => {
         list.push({ name: d.name })
       })
     }
@@ -312,11 +297,11 @@ export const DashboardPage: React.FC = () => {
     let source = costDepts
     if (divisionFilter && divisionFilter !== "Semua Divisi") {
       const cleanDiv = divisionFilter.split("(")[0].trim().toUpperCase()
-      source = costDepts.filter((d: any) => (d.parentDivision || "").toUpperCase() === cleanDiv)
+      source = costDepts.filter((d: CostBreakdownItem) => (d.parentDivision || "").toUpperCase() === cleanDiv)
     }
 
     if (source.length > 0) {
-      source.forEach((d: any) => {
+      source.forEach((d: CostBreakdownItem) => {
         list.push({ name: d.name, count: d.headcount, parentDivision: d.parentDivision })
       })
     } else {
@@ -326,7 +311,7 @@ export const DashboardPage: React.FC = () => {
           list.push({ name, count: Number(count) })
         })
       } else if (departmentsData && departmentsData.length > 0) {
-        departmentsData.forEach((d: any) => {
+        departmentsData.forEach((d: Department) => {
           list.push({ name: d.name })
         })
       }
@@ -361,12 +346,7 @@ export const DashboardPage: React.FC = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  const handleQuickActionSuccess = (name: string) => {
-    setToastMessage(`Karyawan baru ${name} berhasil ditambahkan ke database!`)
-    setTimeout(() => setToastMessage(null), 4000)
-  }
-
-  const selectedMonthObj = MONTHS.find((m) => m.id === selectedMonth)
+  const selectedMonthObj = MONTH_OPTIONS.find((m) => m.id === selectedMonth)
   const selectedMonthLabel = selectedMonthObj?.label || `Bulan ${selectedMonth}`
   const selectedMonthName = selectedMonthObj?.name || `Bulan ${selectedMonth}`
 
@@ -384,13 +364,6 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {toastMessage && (
-        <div className="fixed top-20 right-8 z-50 bg-slate-900 border border-red-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 backdrop-blur-md animate-in slide-in-from-top duration-200">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs font-medium">{toastMessage}</span>
-        </div>
-      )}
-
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-1">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -434,7 +407,7 @@ export const DashboardPage: React.FC = () => {
 
             {isMonthDropdownOpen && (
               <div className="absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 max-h-64 overflow-y-auto bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40 animate-in fade-in zoom-in-95 duration-100">
-                {MONTHS.map((m) => {
+                {MONTH_OPTIONS.map((m) => {
                   const isSelected = selectedMonth === m.id
                   return (
                     <button
@@ -757,37 +730,9 @@ export const DashboardPage: React.FC = () => {
             permissions={modulePermissions}
           />
 
-          {activeTab === "visual" && (
-            <Phase1VisualCharts
-              selectedYear={selectedYear}
-              selectedMonth={selectedMonth}
-              selectedMonthName={selectedMonthName}
-              selectedScope={selectedScope}
-              dashboardData={dashboardResponse}
-              divisionFilter={divisionFilter}
-              departmentFilter={departmentFilter}
-              storeTypeFilter={storeTypeFilter}
-              regionalFilter={regionalFilter}
-              spYearFilter={spYearFilter}
-              onSpYearFilterChange={setSpYearFilter}
-              permissions={modulePermissions}
-            />
-          )}
-
-          {activeTab === "matrix" && (
-            <Phase1MetricsTable
-              selectedYear={selectedYear}
-              selectedScope={selectedScope}
-              dashboardData={dashboardResponse}
-              spYearFilter={spYearFilter}
-              onSpYearFilterChange={setSpYearFilter}
-              permissions={modulePermissions}
-            />
-          )}
-
-          {activeTab === "both" && (
-            <div className="space-y-8">
-              <Phase1VisualCharts
+          <div className={activeTab === "both" ? "space-y-8" : undefined}>
+            {(activeTab === "visual" || activeTab === "both") && (
+              <ExecutiveVisualCharts
                 selectedYear={selectedYear}
                 selectedMonth={selectedMonth}
                 selectedMonthName={selectedMonthName}
@@ -801,7 +746,10 @@ export const DashboardPage: React.FC = () => {
                 onSpYearFilterChange={setSpYearFilter}
                 permissions={modulePermissions}
               />
-              <Phase1MetricsTable
+            )}
+
+            {(activeTab === "matrix" || activeTab === "both") && (
+              <ExecutiveMetricsTable
                 selectedYear={selectedYear}
                 selectedScope={selectedScope}
                 dashboardData={dashboardResponse}
@@ -809,16 +757,10 @@ export const DashboardPage: React.FC = () => {
                 onSpYearFilterChange={setSpYearFilter}
                 permissions={modulePermissions}
               />
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
-
-      <QuickActionsModal
-        isOpen={quickActionsOpen}
-        onClose={() => setQuickActionsOpen(false)}
-        onAddEmployeeSuccess={handleQuickActionSuccess}
-      />
     </div>
   )
 }

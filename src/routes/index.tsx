@@ -1,15 +1,15 @@
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { AuthLayout } from '../pages/auth/auth-layout'
-import { LoginPage } from '../pages/auth/login-page'
-import { DashboardLayout } from '../pages/dashboard/dashboard-layout'
+import { AuthLayout } from '../pages/auth/AuthLayout'
+import { LoginPage } from '../pages/auth/LoginPage'
+import { DashboardLayout } from '../components/layout/DashboardLayout'
 import { DashboardPage } from '../pages/dashboard/DashboardPage'
 import { ImportPage } from '../pages/import/ImportPage'
 import { SettingsPage } from '../pages/settings/SettingsPage'
 import { UsersPage } from '../pages/users/UsersPage'
 import { RolesPage } from '../pages/users/RolesPage'
-import { NotFoundPage } from '../pages/not-found-page'
-import { RequireAuth } from '../components/auth/require-auth'
+import { NotFoundPage } from '../pages/NotFoundPage'
+import { RequireAuth } from '../components/auth/RequireAuth'
 
 export const AppRoutes: React.FC = () => {
   return (

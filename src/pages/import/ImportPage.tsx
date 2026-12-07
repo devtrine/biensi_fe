@@ -2,17 +2,14 @@ import React, { useState, useRef, useMemo, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   UploadCloud,
-  CheckCircle2,
   AlertTriangle,
   XCircle,
   RefreshCw,
   FileSpreadsheet,
-  RotateCcw,
   Check,
   ArrowRight,
   ArrowLeft,
   Layers,
-  HelpCircle,
   Download,
   Copy,
   CheckCheck,
@@ -39,20 +36,12 @@ import { usePersistedState } from "../../hooks/use-persisted-state"
 import { downloadExcelTemplate } from "../../services/template.service"
 import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
+import { formatPeriodKeyLabel } from "../../lib/months"
 import { AccessDeniedCard } from "../../components/ui/AccessDeniedCard"
-// import { ProductionRecordsPanel } from "../../components/import/ProductionRecordsPanel"
-
-const MONTH_NAMES_ID = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-]
-
-function formatPeriodKeyLabel(periodKey: string): string {
-  const [yStr, mStr] = periodKey.split("-")
-  const m = Number(mStr)
-  if (!yStr || !m || m < 1 || m > 12) return periodKey
-  return `${MONTH_NAMES_ID[m - 1]} ${yStr}`
-}
+import { ImportStepper } from "../../components/import/ImportStepper"
+import { ImportYearlyStatusGrid } from "../../components/import/ImportYearlyStatusGrid"
+import { ReimportWarningCard } from "../../components/import/ReimportWarningCard"
+import { ImportResultSection } from "../../components/import/ImportResultSection"
 
 export const ImportPage: React.FC = () => {
   const navigate = useNavigate()
@@ -62,10 +51,6 @@ export const ImportPage: React.FC = () => {
     hasPermission(currentUser, "import", "create") ||
     hasPermission(currentUser, "import", "view")
   const canCreateImport = hasPermission(currentUser, "import", "create")
-  // const canViewProduction = hasPermission(currentUser, "productivity", "view")
-  // const canCreateProduction = hasPermission(currentUser, "productivity", "create")
-  // const canEditProduction = hasPermission(currentUser, "productivity", "edit")
-  // const canDeleteProduction = hasPermission(currentUser, "productivity", "delete")
 
   const [selectedModuleKey, setSelectedModuleKey] = usePersistedState<string>(
     "biensi:filter:import:module",
@@ -119,9 +104,7 @@ export const ImportPage: React.FC = () => {
       ? "SP_REKAP"
       : currentModule.backendModuleCode
 
-  const {
-    data: yearlyStatus,
-  } = useImportYearlyStatus(effectiveStatusModuleCode, statusYear)
+  const { data: yearlyStatus } = useImportYearlyStatus(effectiveStatusModuleCode, statusYear)
 
   const statusYearOptions = useMemo(() => {
     const nowYear = new Date().getFullYear()
@@ -141,7 +124,7 @@ export const ImportPage: React.FC = () => {
         setStatusYear(y)
       }
     }
-  }, [validationReport])
+  }, [validationReport, setStatusYear])
 
   const detectedPeriodsSet = useMemo(() => {
     return new Set(validationReport?.summary?.detectedPeriods || [])
@@ -325,7 +308,8 @@ export const ImportPage: React.FC = () => {
 
   const handleConfirmImport = (confirmStepOverride?: number, forceAllowReimport?: boolean) => {
     const allowReimport = forceAllowReimport ?? hasReimportAlert
-    const allowedNow = validationReport?.canProceed || (hasReimportAlert && (reimportConfirmed || allowReimport))
+    const allowedNow =
+      validationReport?.canProceed || (hasReimportAlert && (reimportConfirmed || allowReimport))
     if (!selectedFile || !allowedNow || isBusy || isSubmittedCurrentFile) {
       return
     }
@@ -502,7 +486,7 @@ export const ImportPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight font-heading">
-            Impor Berkas Excel & Sinkronisasi Data
+            Impor Berkas Excel &amp; Sinkronisasi Data
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Pemeriksaan typo &amp; duplikat otomatis (file &amp; database) sebelum konfirmasi impor.
@@ -530,173 +514,23 @@ export const ImportPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Stepper 3 Tahap */}
       {canCreateImport && (
-      <div className="bg-white px-6 py-5 rounded-2xl border border-slate-200/90 shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-0">
-          {[
-            { num: 1, title: "Pilih & Cek Otomatis" },
-            { num: 2, title: "Konfirmasi Impor" },
-            { num: 3, title: "Hasil Impor" },
-          ].map((step, idx, steps) => {
-            const step1Failed = Boolean(
-              selectedFile &&
-                !isValidating &&
-                ((validationReport && !validationReport.canProceed && !hasReimportAlert) ||
-                  isValidateError)
-            )
-            const step3Failed = Boolean(isError || (isSuccess && !isCommitReimportConfirm && allFailedCompletely))
-            const isStepError =
-              (step.num === 1 && step1Failed && currentStep === 1) ||
-              (step.num === 3 && step3Failed && currentStep === 3)
-            const isDone =
-              !isStepError &&
-              (currentStep > step.num || (step.num === 3 && isSuccess && !allFailedCompletely))
-            const isActive = !isDone && currentStep === step.num
-            const isIdleClickable = currentStep === 0 && step.num === 1 && !isBusy
-            const isLast = idx === steps.length - 1
-            const barWidth = isDone
-              ? "100%"
-              : isStepError
-                ? "50%"
-                : isActive
-                  ? step.num === 2 && isPending
-                    ? `${Math.max(45, progressPercent)}%`
-                    : isValidating && step.num === 1
-                      ? "65%"
-                      : "45%"
-                  : "0%"
-
-            const statusLabel = isDone
-              ? "Selesai"
-              : isStepError
-                ? step.num === 1
-                  ? "Perlu Perbaikan"
-                  : "Gagal Diproses"
-                : isActive
-                  ? step.num === 1
-                    ? isValidating
-                      ? "Memeriksa berkas..."
-                      : "Berkas dipilih"
-                    : step.num === 2
-                      ? isPending
-                        ? "Menyimpan data..."
-                        : "Menunggu konfirmasi"
-                      : "Memproses hasil..."
-                  : isIdleClickable
-                    ? "Pilih berkas untuk mulai"
-                    : "Menunggu"
-
-            return (
-              <div
-                key={step.num}
-                onClick={isIdleClickable ? () => fileInputRef.current?.click() : undefined}
-                onKeyDown={
-                  isIdleClickable
-                    ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault()
-                          fileInputRef.current?.click()
-                        }
-                      }
-                    : undefined
-                }
-                role={isIdleClickable ? "button" : undefined}
-                tabIndex={isIdleClickable ? 0 : undefined}
-                className={`${isLast ? "sm:shrink-0 sm:min-w-[180px]" : "flex-1"} ${
-                  isIdleClickable ? "cursor-pointer group focus:outline-none" : ""
-                }`}
-              >
-                <div className="flex items-center">
-                  {isDone ? (
-                    <div className="w-8 h-8 rounded-full bg-emerald-600/80 text-white flex items-center justify-center shrink-0 transition-all duration-300 scale-100">
-                      <Check className="w-4 h-4 stroke-[2.5]" />
-                    </div>
-                  ) : isStepError ? (
-                    <div className="w-8 h-8 rounded-full border-2 border-rose-400/80 bg-rose-50/70 text-rose-600/85 flex items-center justify-center shrink-0 transition-all duration-300">
-                      {step.num === 1 ? (
-                        <AlertTriangle className="w-4 h-4" />
-                      ) : (
-                        <XCircle className="w-4 h-4" />
-                      )}
-                    </div>
-                  ) : isActive ? (
-                    <div className="relative w-8 h-8 rounded-full border-2 border-slate-500 bg-white flex items-center justify-center shrink-0 transition-all duration-300 scale-105 shadow-xs">
-                      <span
-                        className="absolute inset-0 rounded-full bg-slate-400/25 animate-ping"
-                        style={{ animationDuration: "2.2s" }}
-                      />
-                      <span className="relative w-4 h-4 rounded-full bg-slate-500 transition-transform duration-300" />
-                    </div>
-                  ) : (
-                    <div
-                      className={`w-8 h-8 rounded-full bg-slate-200/80 border border-slate-200 text-slate-400 text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ${
-                        isIdleClickable
-                          ? "group-hover:border-slate-400 group-hover:text-slate-600 group-hover:scale-105"
-                          : ""
-                      }`}
-                    >
-                      {step.num}
-                    </div>
-                  )}
-
-                  {!isLast && (
-                    <div className="hidden sm:block flex-1 mx-4 h-[3px] rounded-full bg-slate-200/80 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ease-out ${
-                          isDone
-                            ? "bg-emerald-500/70"
-                            : isStepError
-                              ? "bg-rose-400/70"
-                              : isActive
-                                ? `bg-slate-500/80 ${
-                                    (isValidating && step.num === 1) ||
-                                    (isPending && step.num === 2)
-                                      ? "animate-pulse"
-                                      : ""
-                                  }`
-                                : "bg-slate-400"
-                        }`}
-                        style={{ width: barWidth }}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-3 space-y-0.5 text-left">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    STEP {step.num}
-                  </div>
-                  <div
-                    className={`text-sm font-bold transition-colors duration-300 ${
-                      currentStep === 0 && !isIdleClickable
-                        ? "text-slate-500"
-                        : "text-slate-800"
-                    }`}
-                  >
-                    {step.title}
-                  </div>
-                  <div
-                    className={`text-[11px] font-semibold pt-0.5 transition-colors duration-300 ${
-                      isDone
-                        ? "text-emerald-700/85"
-                        : isStepError
-                          ? "text-rose-600/85"
-                          : isActive
-                            ? "text-slate-600"
-                            : isIdleClickable
-                              ? "text-slate-400 group-hover:text-slate-600"
-                              : "text-slate-400"
-                    }`}
-                  >
-                    {statusLabel}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+        <ImportStepper
+          currentStep={currentStep}
+          hasSelectedFile={Boolean(selectedFile)}
+          isValidating={isValidating}
+          isValidateError={isValidateError}
+          isPending={isPending}
+          isSuccess={isSuccess}
+          isError={isError}
+          isBusy={isBusy}
+          canProceedRaw={Boolean(validationReport?.canProceed)}
+          hasReimportAlert={hasReimportAlert}
+          isCommitReimportConfirm={isCommitReimportConfirm}
+          allFailedCompletely={allFailedCompletely}
+          progressPercent={progressPercent}
+          onSelectFileClick={() => fileInputRef.current?.click()}
+        />
       )}
 
       {/* Pilihan Target Modul */}
@@ -769,184 +603,15 @@ export const ImportPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Status Input Data & Identifikasi File Excel per Periode (Jan - Des) */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-slate-500" />
-              <span>Status Input &amp; Identifikasi File Excel — {currentModule.label}</span>
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Pantau bulan yang sudah atau belum diinput beserta nama file Excel sumbernya.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {yearlyStatus && (
-              <div className="flex items-center gap-1.5 text-[11px] font-bold">
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-50/60 text-emerald-700/85 border border-emerald-200/70">
-                  Sudah: {yearlyStatus.summary.inputtedMonths}/12
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-50 text-slate-600 border border-slate-200">
-                  Belum: {yearlyStatus.summary.uninputtedMonths}
-                </span>
-              </div>
-            )}
-            <select
-              value={statusYear}
-              onChange={(e) => setStatusYear(Number(e.target.value))}
-              className="px-3 py-1.5 text-xs font-mono font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
-              aria-label="Pilih Tahun Status Import"
-            >
-              {statusYearOptions.map((yr) => (
-                <option key={yr} value={yr}>
-                  Tahun {yr}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 overflow-visible">
-          {(yearlyStatus?.months ||
-            MONTH_NAMES_ID.map((monthName, idx) => ({
-              year: statusYear,
-              month: idx + 1,
-              monthName,
-              periodId: null,
-              status: "BELUM_DIINPUT" as const,
-              isInputted: false,
-              fileName: null,
-              files: [] as string[],
-              totalRecords: 0,
-              lastBatchId: null,
-              uploadedAt: null,
-            }))
-          ).map((m, idx) => {
-            const pKey = `${statusYear}-${String(m.month).padStart(2, "0")}`
-            const isTargetedBySelectedFile = Boolean(selectedFile) && detectedPeriodsSet.has(pKey)
-            const edgeAlignClass =
-              idx % 6 === 0
-                ? "left-0"
-                : idx % 6 === 5
-                  ? "right-0"
-                  : "left-1/2 -translate-x-1/2"
-            return (
-              <div
-                key={m.month}
-                className={`relative group p-3 rounded-xl border text-left transition-all ${
-                  isTargetedBySelectedFile
-                    ? "border-slate-500 bg-slate-100/70 ring-1 ring-slate-400/25"
-                    : m.isInputted
-                      ? "border-slate-200 border-l-4 border-l-emerald-500/60 bg-white hover:border-slate-300"
-                      : "border-slate-200/90 bg-slate-50/50 hover:border-slate-300"
-                }`}
-              >
-                {/* Tooltip Hover Detail File yang Diimport */}
-                <div
-                  role="tooltip"
-                  className={`pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute bottom-full ${edgeAlignClass} mb-2 z-50 w-72 p-3 rounded-xl bg-slate-900 text-white shadow-xl border border-slate-700/80 text-left space-y-1.5`}
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-1.5">
-                    <span className="text-xs font-bold text-white">
-                      {m.monthName} {statusYear}
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                        m.isInputted
-                          ? "bg-emerald-500/15 text-emerald-200"
-                          : "bg-slate-700 text-slate-300"
-                      }`}
-                    >
-                      {m.isInputted ? "Sudah Diinput" : "Belum Diinput"}
-                    </span>
-                  </div>
-
-                  {m.isInputted ? (
-                    <div className="space-y-1 text-[11px]">
-                      <div className="text-slate-400">File diimport:</div>
-                      <div className="font-mono text-slate-100 break-all font-semibold">
-                        {m.fileName || "Data tersimpan (nama file belum tercatat)"}
-                      </div>
-                      {m.files && m.files.length > 1 && (
-                        <div className="pt-1 border-t border-slate-800 space-y-0.5">
-                          <div className="text-[10px] text-slate-400">Riwayat file lain:</div>
-                          {m.files.slice(1, 4).map((fn) => (
-                            <div key={fn} className="text-[10px] font-mono text-slate-300 break-all">
-                              • {fn}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-300 pt-0.5">
-                        {m.totalRecords} baris
-                        {m.uploadedAt
-                          ? ` • ${new Date(m.uploadedAt).toLocaleString("id-ID")}`
-                          : ""}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-slate-300">
-                      Belum ada file yang diimport pada bulan ini.
-                    </div>
-                  )}
-
-                  {isTargetedBySelectedFile && selectedFile && (
-                    <div className="pt-1 border-t border-slate-700 text-[10px] font-mono text-slate-200 break-all">
-                      File baru terpilih: {selectedFile.name}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold text-slate-900">{m.monthName}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
-                      m.isInputted
-                        ? "bg-emerald-50/70 text-emerald-700/85 border-emerald-200/70"
-                        : "bg-slate-100 text-slate-500 border-slate-200/70"
-                    }`}
-                  >
-                    {m.isInputted ? "Sudah" : "Belum"}
-                  </span>
-                </div>
-
-                {m.isInputted ? (
-                  <div className="mt-1.5 space-y-0.5">
-                    <div className="text-[11px] font-mono text-slate-800 truncate font-medium">
-                      {m.fileName || "Data tersimpan"}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {m.totalRecords} baris
-                      {m.uploadedAt
-                        ? ` • ${new Date(m.uploadedAt).toLocaleDateString("id-ID")}`
-                        : ""}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-1.5 text-[10px] text-slate-400">Belum ada data</div>
-                )}
-
-                {isTargetedBySelectedFile && selectedFile && (
-                  <div className="mt-1.5 px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 border border-slate-300/70 text-[10px] font-mono truncate">
-                    File baru: {selectedFile.name}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* {selectedModuleKey === "production" && canViewProduction && (
-        <ProductionRecordsPanel
-          year={statusYear}
-          canCreate={canCreateProduction}
-          canEdit={canEditProduction}
-          canDelete={canDeleteProduction}
-        />
-      )} */}
+      <ImportYearlyStatusGrid
+        moduleLabel={currentModule.label}
+        statusYear={statusYear}
+        statusYearOptions={statusYearOptions}
+        onStatusYearChange={setStatusYear}
+        yearlyStatus={yearlyStatus}
+        selectedFile={selectedFile}
+        detectedPeriodsSet={detectedPeriodsSet}
+      />
 
       {/* Mode Lihat Saja jika hanya punya import.view tanpa import.create */}
       {!canCreateImport && (
@@ -1239,134 +904,134 @@ export const ImportPage: React.FC = () => {
               {effectiveMutationSummary &&
                 (effectiveMutationSummary.duplicateEmployeeCount ??
                   effectiveMutationSummary.mutatedEmployeeCount) > 0 && (
-                <div className="rounded-xl border border-slate-200 border-l-4 border-l-sky-500/75 bg-white overflow-hidden">
-                  <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <ArrowRightLeft className="w-4 h-4 text-sky-600 shrink-0" />
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200/80">
-                        Penggabungan NIK Sama / Mutasi
-                      </span>
-                      <span className="text-xs font-bold text-slate-900">
-                        {effectiveMutationSummary.duplicateEmployeeCount ??
-                          effectiveMutationSummary.mutatedEmployeeCount}{" "}
-                        NIK
-                        {effectiveMutationSummary.storeTransferCount ||
-                        effectiveMutationSummary.sameStoreDuplicateCount
-                          ? ` (${[
-                              effectiveMutationSummary.storeTransferCount
-                                ? `${effectiveMutationSummary.storeTransferCount} mutasi toko`
-                                : null,
-                              effectiveMutationSummary.sameStoreDuplicateCount
-                                ? `${effectiveMutationSummary.sameStoreDuplicateCount} baris ganda`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" • ")})`
-                          : ` (${effectiveMutationSummary.extraRowCount} baris digabung)`}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-slate-700">
-                        {effectiveMutationSummary.totalValidRows} baris Excel →{" "}
-                        {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
-                      </span>
+                  <div className="rounded-xl border border-slate-200 border-l-4 border-l-sky-500/75 bg-white overflow-hidden">
+                    <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <ArrowRightLeft className="w-4 h-4 text-sky-600 shrink-0" />
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200/80">
+                          Penggabungan NIK Sama / Mutasi
+                        </span>
+                        <span className="text-xs font-bold text-slate-900">
+                          {effectiveMutationSummary.duplicateEmployeeCount ??
+                            effectiveMutationSummary.mutatedEmployeeCount}{" "}
+                          NIK
+                          {effectiveMutationSummary.storeTransferCount ||
+                          effectiveMutationSummary.sameStoreDuplicateCount
+                            ? ` (${[
+                                effectiveMutationSummary.storeTransferCount
+                                  ? `${effectiveMutationSummary.storeTransferCount} mutasi toko`
+                                  : null,
+                                effectiveMutationSummary.sameStoreDuplicateCount
+                                  ? `${effectiveMutationSummary.sameStoreDuplicateCount} baris ganda`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" • ")})`
+                            : ` (${effectiveMutationSummary.extraRowCount} baris digabung)`}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-slate-700">
+                          {effectiveMutationSummary.totalValidRows} baris Excel →{" "}
+                          {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsMutationListOpen((prev) => !prev)}
+                        className="p-1 rounded-lg text-slate-600 hover:bg-slate-200/70 cursor-pointer shrink-0"
+                        aria-label="Toggle daftar mutasi toko"
+                      >
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${
+                            isMutationListOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsMutationListOpen((prev) => !prev)}
-                      className="p-1 rounded-lg text-slate-600 hover:bg-slate-200/70 cursor-pointer shrink-0"
-                      aria-label="Toggle daftar mutasi toko"
-                    >
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform ${
-                          isMutationListOpen ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-                  </div>
 
-                  <div className="px-4 py-2.5 text-xs text-slate-600 bg-white border-b border-slate-100 leading-relaxed">
-                    NIK berikut muncul lebih dari 1 kali pada bulan yang sama dan otomatis digabung menjadi{" "}
-                    <strong className="text-slate-900">1 karyawan aktif di Dashboard</strong> (tanpa menggandakan headcount atau gaji). Klik chip toko/baris berwarna hijau jika ingin mengganti toko aktif yang dipilih.
-                  </div>
+                    <div className="px-4 py-2.5 text-xs text-slate-600 bg-white border-b border-slate-100 leading-relaxed">
+                      NIK berikut muncul lebih dari 1 kali pada bulan yang sama dan otomatis digabung menjadi{" "}
+                      <strong className="text-slate-900">1 karyawan aktif di Dashboard</strong> (tanpa menggandakan headcount atau gaji). Klik chip toko/baris berwarna hijau jika ingin mengganti toko aktif yang dipilih.
+                    </div>
 
-                  {isMutationListOpen && (
-                    <div className="p-3.5 space-y-2 max-h-60 overflow-y-auto bg-slate-50/40">
-                      {effectiveMutationSummary.items.map((item) => {
-                        const itemKey = `${item.employeeNo}|${item.periodKey}`
-                        const activeRowNum = selectedMutationRows[itemKey] ?? item.finalRowNum
-                        const isSameStoreDup = item.kind === "SAME_STORE_DUPLICATE"
-                        return (
-                          <div
-                            key={itemKey}
-                            className="p-2.5 rounded-lg bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 shrink-0">
-                                {item.employeeNo}
-                              </span>
-                              <span className="font-bold text-slate-900 truncate">
-                                {item.fullName}
-                              </span>
-                              <span className="text-[11px] font-mono text-slate-500">
-                                ({formatPeriodKeyLabel(item.periodKey)})
-                              </span>
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                                  isSameStoreDup
-                                    ? "bg-amber-50 text-amber-800 border-amber-200"
-                                    : "bg-sky-50 text-sky-800 border-sky-200"
-                                }`}
-                              >
-                                {isSameStoreDup ? "Baris Ganda • Digabung" : "Mutasi Toko"}
-                              </span>
-                              {item.previousMonthStore && (
-                                <span className="text-[10px] font-mono text-slate-500">
-                                  Bulan lalu: {item.previousMonthStore}
+                    {isMutationListOpen && (
+                      <div className="p-3.5 space-y-2 max-h-60 overflow-y-auto bg-slate-50/40">
+                        {effectiveMutationSummary.items.map((item) => {
+                          const itemKey = `${item.employeeNo}|${item.periodKey}`
+                          const activeRowNum = selectedMutationRows[itemKey] ?? item.finalRowNum
+                          const isSameStoreDup = item.kind === "SAME_STORE_DUPLICATE"
+                          return (
+                            <div
+                              key={itemKey}
+                              className="p-2.5 rounded-lg bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 shrink-0">
+                                  {item.employeeNo}
                                 </span>
-                              )}
-                            </div>
+                                <span className="font-bold text-slate-900 truncate">
+                                  {item.fullName}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">
+                                  ({formatPeriodKeyLabel(item.periodKey)})
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                    isSameStoreDup
+                                      ? "bg-amber-50 text-amber-800 border-amber-200"
+                                      : "bg-sky-50 text-sky-800 border-sky-200"
+                                  }`}
+                                >
+                                  {isSameStoreDup ? "Baris Ganda • Digabung" : "Mutasi Toko"}
+                                </span>
+                                {item.previousMonthStore && (
+                                  <span className="text-[10px] font-mono text-slate-500">
+                                    Bulan lalu: {item.previousMonthStore}
+                                  </span>
+                                )}
+                              </div>
 
-                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                              {item.occurrences.map((occ, occIdx) => {
-                                const isActive = occ.rowNum === activeRowNum
-                                return (
-                                  <React.Fragment key={`${occ.rowNum}-${occIdx}`}>
-                                    {occIdx > 0 && !isSameStoreDup && (
-                                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setSelectedMutationRows((prev) => ({
-                                          ...prev,
-                                          [itemKey]: occ.rowNum,
-                                        }))
-                                      }
-                                      title="Klik untuk jadikan baris/toko ini sebagai data aktif"
-                                      className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                                        isActive
-                                          ? "bg-emerald-50/90 text-emerald-800 border-emerald-300 font-bold ring-1 ring-emerald-200"
-                                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
-                                      }`}
-                                    >
-                                      {occ.storeLabel} (Baris {occ.rowNum}
-                                      {isActive
-                                        ? isSameStoreDup
-                                          ? " • ✓ Baris Aktif"
-                                          : " • ✓ Toko Aktif"
-                                        : ""}
-                                      )
-                                    </button>
-                                  </React.Fragment>
-                                )
-                              })}
+                              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                                {item.occurrences.map((occ, occIdx) => {
+                                  const isActive = occ.rowNum === activeRowNum
+                                  return (
+                                    <React.Fragment key={`${occ.rowNum}-${occIdx}`}>
+                                      {occIdx > 0 && !isSameStoreDup && (
+                                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSelectedMutationRows((prev) => ({
+                                            ...prev,
+                                            [itemKey]: occ.rowNum,
+                                          }))
+                                        }
+                                        title="Klik untuk jadikan baris/toko ini sebagai data aktif"
+                                        className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                                          isActive
+                                            ? "bg-emerald-50/90 text-emerald-800 border-emerald-300 font-bold ring-1 ring-emerald-200"
+                                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                                        }`}
+                                      >
+                                        {occ.storeLabel} (Baris {occ.rowNum}
+                                        {isActive
+                                          ? isSameStoreDup
+                                            ? " • ✓ Baris Aktif"
+                                            : " • ✓ Toko Aktif"
+                                          : ""}
+                                        )
+                                      </button>
+                                    </React.Fragment>
+                                  )
+                                })}
+                              </div>
                             </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {/* Penolakan Keras Khusus Demografi (Multi-Bulan / Multi-Sheet) */}
               {isDemographyPolicyRejected && validationReport.periodPolicy && (
@@ -1401,65 +1066,15 @@ export const ImportPage: React.FC = () => {
 
               {/* Alert Peringatan Re-Import File yang Sama pada Bulan yang Sama */}
               {hasReimportAlert && !reimportConfirmed && effectiveReimportWarning && (
-                <div className="p-5 rounded-xl border border-slate-200 border-l-4 border-l-amber-400/80 bg-white space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-50/70 text-amber-700/80 border border-amber-200/60 flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                    <div className="space-y-2 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50/80 text-amber-800/90 border border-amber-200/80">
-                          Peringatan Duplikat File
-                        </span>
-                        <span className="text-xs font-mono text-slate-600">
-                          File: <strong className="text-slate-900">{effectiveReimportWarning.fileName}</strong>
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-black text-slate-900">
-                        File Ini Sudah Pernah Dimasukkan pada Bulan Ini
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {effectiveReimportWarning.message}
-                      </p>
-                      {effectiveReimportWarning.matchedPeriods.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {effectiveReimportWarning.matchedPeriods.map((mp) => (
-                            <span
-                              key={mp.key}
-                              className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700"
-                            >
-                              {mp.label} • {mp.fileName} ({mp.totalRecords} baris
-                              {mp.uploadedAt
-                                ? `, ${new Date(mp.uploadedAt).toLocaleDateString("id-ID")}`
-                                : ""}
-                              )
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors flex items-center justify-center gap-2"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>Batalkan / Ganti Berkas</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending || isSubmittedCurrentFile}
-                      onClick={handleConfirmReimport}
-                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-xs transition-colors cursor-pointer"
-                    >
-                      <span>Ya, Masukkan Lagi File Ini</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                <ReimportWarningCard
+                  variant="precheck"
+                  fileName={effectiveReimportWarning.fileName}
+                  message={effectiveReimportWarning.message}
+                  matchedPeriods={effectiveReimportWarning.matchedPeriods}
+                  confirmDisabled={isPending || isSubmittedCurrentFile}
+                  onCancel={handleReset}
+                  onConfirm={handleConfirmReimport}
+                />
               )}
 
               {/* Jika TIDAK Lolos Validasi (Error Keras) -> Blokir Impor & Tampilkan Detail */}
@@ -1706,20 +1321,20 @@ export const ImportPage: React.FC = () => {
                         {effectiveMutationSummary &&
                           (effectiveMutationSummary.duplicateEmployeeCount ??
                             effectiveMutationSummary.mutatedEmployeeCount) > 0 && (
-                          <>
-                            {" "}Termasuk{" "}
-                            <strong className="text-slate-900">
-                              {effectiveMutationSummary.duplicateEmployeeCount ??
-                                effectiveMutationSummary.mutatedEmployeeCount}{" "}
-                              NIK duplikat/mutasi
-                            </strong>{" "}
-                            yang otomatis digabung menjadi{" "}
-                            <strong className="text-slate-900">
-                              {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
-                            </strong>{" "}
-                            sesuai toko terpilih.
-                          </>
-                        )}
+                            <>
+                              {" "}Termasuk{" "}
+                              <strong className="text-slate-900">
+                                {effectiveMutationSummary.duplicateEmployeeCount ??
+                                  effectiveMutationSummary.mutatedEmployeeCount}{" "}
+                                NIK duplikat/mutasi
+                              </strong>{" "}
+                              yang otomatis digabung menjadi{" "}
+                              <strong className="text-slate-900">
+                                {effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif
+                              </strong>{" "}
+                              sesuai toko terpilih.
+                            </>
+                          )}
                       </p>
                     </div>
                   </div>
@@ -1774,329 +1389,37 @@ export const ImportPage: React.FC = () => {
 
       {/* Konfirmasi Re-Import jika terdeteksi duplikat file saat commit */}
       {isCommitReimportConfirm && importResult && (
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 border-l-4 border-l-amber-400/80 shadow-2xs space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50/70 text-amber-700/80 border border-amber-200/60 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="space-y-2 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50/80 text-amber-800/90 border border-amber-200/80">
-                  Peringatan Duplikat File
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                  {currentModule.label}
-                </span>
-                {(importResult.reimportWarning?.fileName || importResult.fileName || selectedFile?.name) && (
-                  <span className="text-xs font-mono text-slate-600">
-                    File:{" "}
-                    <strong className="text-slate-900">
-                      {importResult.reimportWarning?.fileName || importResult.fileName || selectedFile?.name}
-                    </strong>
-                  </span>
-                )}
-              </div>
-
-              <h3 className="text-sm font-black text-slate-900">
-                File Ini Sudah Pernah Dimasukkan pada Bulan Ini
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {importResult.reimportWarning?.message || importResult.message}
-              </p>
-
-              {(importResult.reimportWarning?.matchedPeriods?.length ?? 0) > 0 ? (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {importResult.reimportWarning!.matchedPeriods.map((mp) => (
-                    <span
-                      key={mp.key}
-                      className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700"
-                    >
-                      {mp.label} • {mp.fileName} ({mp.totalRecords} baris
-                      {mp.uploadedAt
-                        ? `, ${new Date(mp.uploadedAt).toLocaleDateString("id-ID")}`
-                        : ""}
-                      )
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                (validationReport?.summary?.detectedPeriods?.length ?? 0) > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {validationReport!.summary.detectedPeriods.map((pk) => (
-                      <span
-                        key={pk}
-                        className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700"
-                      >
-                        {formatPeriodKeyLabel(pk)}
-                      </span>
-                    ))}
-                  </div>
-                )
-              )}
-
-              <p className="text-[11px] text-slate-500 pt-1">
-                Belum ada data yang disimpan pada percobaan ini. Klik tombol di bawah jika Anda yakin ingin mengimpor ulang file yang sama.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer transition-colors flex items-center justify-center gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Batalkan / Ganti Berkas</span>
-            </button>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleConfirmCommitReimport}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-xs transition-colors cursor-pointer"
-            >
-              <span>Ya, Masukkan Lagi File Ini</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <ReimportWarningCard
+          variant="commit"
+          moduleLabel={currentModule.label}
+          fileName={importResult.reimportWarning?.fileName || importResult.fileName || selectedFile?.name}
+          message={importResult.reimportWarning?.message || importResult.message}
+          matchedPeriods={importResult.reimportWarning?.matchedPeriods}
+          fallbackPeriodKeys={validationReport?.summary?.detectedPeriods}
+          confirmDisabled={isPending}
+          onCancel={handleReset}
+          onConfirm={handleConfirmCommitReimport}
+        />
       )}
 
-      {/* Tahap 3: Hasil Impor (TIDAK Auto-Redirect ke Dashboard) */}
-      {isSuccess && importResult && !isCommitReimportConfirm && (
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-2xs space-y-6">
-          <div className="text-center space-y-2">
-            <div
-              className={`w-14 h-14 rounded-2xl mx-auto flex items-center justify-center shadow-xs border ${
-                allFailedCompletely
-                  ? "bg-red-50/60 text-red-600/80 border-red-200/70"
-                  : hasAnyFailure
-                    ? "bg-amber-50/60 text-amber-600/80 border-amber-200/70"
-                    : "bg-emerald-50/60 text-emerald-600/80 border-emerald-200/70"
-              }`}
-            >
-              {allFailedCompletely ? (
-                <XCircle className="w-8 h-8" />
-              ) : hasAnyFailure ? (
-                <AlertTriangle className="w-8 h-8" />
-              ) : (
-                <CheckCircle2 className="w-8 h-8" />
-              )}
-            </div>
-            <h2 className="text-xl font-black text-slate-900 font-heading">
-              {allFailedCompletely
-                ? "Impor Gagal Diproses"
-                : hasAnyFailure
-                  ? "Impor Selesai dengan Sebagian Gagal"
-                  : "Impor 100% Berhasil Disimpan!"}
-            </h2>
-            <p className="text-xs text-slate-600 max-w-xl mx-auto">{importResult.message}</p>
-            {effectiveMutationSummary &&
-              (effectiveMutationSummary.duplicateEmployeeCount ??
-                effectiveMutationSummary.mutatedEmployeeCount) > 0 &&
-              !allFailedCompletely && (
-                <p className="text-[11px] text-sky-700 bg-sky-50/70 border border-sky-200/80 rounded-lg px-3 py-1.5 max-w-xl mx-auto">
-                  Termasuk{" "}
-                  <strong>
-                    {effectiveMutationSummary.duplicateEmployeeCount ??
-                      effectiveMutationSummary.mutatedEmployeeCount}{" "}
-                    NIK duplikat/mutasi
-                  </strong>{" "}
-                  yang digabung otomatis → tercatat sebagai{" "}
-                  <strong>{effectiveMutationSummary.uniqueHeadcount} karyawan unik aktif</strong>{" "}
-                  di Dashboard (tanpa data ganda).
-                </p>
-              )}
-            {(importResult.fileName || selectedFile) && (
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs font-mono">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800">
-                  File: {importResult.fileName || selectedFile?.name}
-                </span>
-                {(importResult.periods?.length
-                  ? importResult.periods.map((p) => p.label)
-                  : (validationReport?.summary?.detectedPeriods || []).map(formatPeriodKeyLabel)
-                ).length > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
-                    Periode:{" "}
-                    {(importResult.periods?.length
-                      ? importResult.periods.map((p) => p.label)
-                      : (validationReport?.summary?.detectedPeriods || []).map(formatPeriodKeyLabel)
-                    ).join(", ")}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          {importResult.results && importResult.results.length > 0 && (
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Rincian Status:
-              </span>
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-xs overflow-hidden">
-                {importResult.results.map((res, idx) => {
-                  const modHasError = Boolean(
-                    !res.success ||
-                      (res.errors && res.errors.length > 0) ||
-                      /Gagal:\s*[1-9]\d*/i.test(res.message || "")
-                  )
-                  const modIsTotalFail = Boolean(
-                    !res.success || (modHasError && isZeroSuccessMessage(res.message))
-                  )
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white ${
-                        modIsTotalFail
-                          ? "border-l-4 border-l-red-400/70"
-                          : modHasError
-                            ? "border-l-4 border-l-amber-400/70"
-                            : ""
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {modIsTotalFail ? (
-                          <XCircle className="w-4 h-4 text-red-600/80 shrink-0" />
-                        ) : modHasError ? (
-                          <AlertTriangle className="w-4 h-4 text-amber-600/80 shrink-0" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600/80 shrink-0" />
-                        )}
-                        <div>
-                          <span className="font-bold text-slate-900">{res.moduleLabel}</span>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{res.message}</p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold font-mono self-start sm:self-center border ${
-                          modIsTotalFail
-                            ? "bg-red-50/70 text-red-700/85 border-red-200/70"
-                            : modHasError
-                              ? "bg-amber-50/70 text-amber-800/85 border-amber-200/70"
-                              : "bg-emerald-50/70 text-emerald-700/85 border-emerald-200/70"
-                        }`}
-                      >
-                        {modIsTotalFail
-                          ? `GAGAL${res.errors?.length ? ` (${res.errors.length} GAGAL)` : ""}`
-                          : modHasError
-                            ? `CATATAN (${res.errors?.length || 1})`
-                            : "BERHASIL"}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {allFailures.length > 0 && (
-            <div className="rounded-xl border border-slate-200 border-l-4 border-l-amber-400/75 bg-white overflow-hidden">
-              <div className="p-3 sm:px-4 flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600/80 shrink-0" />
-                  <span className="text-xs font-bold text-slate-900">
-                    Rincian Catatan ({allFailures.length})
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyText(allFailures)}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg border bg-white text-slate-700 border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
-                >
-                  {isCopied ? <CheckCheck className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{isCopied ? "Tersalin!" : "Salin"}</span>
-                </button>
-              </div>
-              <div className="p-3 sm:px-4 space-y-2 bg-slate-50/40">
-                <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
-                  {allFailures.map((err, idx) => (
-                    <div key={idx} className="text-xs font-mono text-slate-800 flex items-start gap-2 bg-white p-2 rounded-lg border border-slate-200/70">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">
-                        #{idx + 1}
-                      </span>
-                      <span className="break-words leading-relaxed">{err}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-[11px] text-slate-600 pt-1.5 border-t border-slate-200">
-                  {allFailedCompletely
-                    ? "Seluruh baris gagal diproses. Periksa pesan error di atas sebelum mengunggah ulang."
-                    : "Baris data lain yang valid telah berhasil disimpan ke database. Anda hanya perlu memperbaiki baris yang tercatat di atas jika ingin melakukan impor ulang."}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Kembali — Impor Berkas Lain</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard")}
-              className="w-full sm:w-auto px-6 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Selesai — Ke Dashboard</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Error saat Commit */}
-      {isError && (
-        <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-400/75 shadow-2xs space-y-5 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-red-50/60 text-red-600/80 border border-red-200/70 mx-auto flex items-center justify-center shadow-xs">
-            <XCircle className="w-8 h-8" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-black text-slate-900 font-heading">
-              Gagal Memproses Impor
-            </h2>
-            <p className="text-xs text-slate-600 max-w-xl mx-auto font-medium">
-              {errorMessage || "Terjadi kesalahan saat memproses berkas Excel di backend."}
-            </p>
-          </div>
-
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-left text-xs space-y-2 max-w-xl mx-auto">
-            <span className="font-bold text-slate-800 flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-slate-500" />
-              Kemungkinan Penyebab:
-            </span>
-            <ul className="list-disc list-inside text-slate-600 text-[11px] space-y-1 pl-1">
-              <li>Terdapat typo, kolom wajib kosong, ketidaksesuaian kolom Bulan/Tahun dengan Tanggal Resign, atau duplikat baru di database saat konfirmasi.</li>
-              <li>Format lembar kerja tidak sesuai dengan templat modul terpilih.</li>
-              <li>Sesi login telah berakhir.</li>
-            </ul>
-          </div>
-
-          <div className="flex justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-5 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-2"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Kembali &amp; Pilih Ulang Berkas</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard")}
-              className="flex items-center gap-1.5 px-5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Ke Dashboard</span>
-            </button>
-          </div>
-        </div>
-      )}
+      <ImportResultSection
+        isSuccess={isSuccess}
+        isError={isError}
+        isCommitReimportConfirm={isCommitReimportConfirm}
+        importResult={importResult}
+        selectedFile={selectedFile}
+        detectedPeriods={validationReport?.summary?.detectedPeriods || []}
+        effectiveMutationSummary={effectiveMutationSummary}
+        allFailures={allFailures}
+        hasAnyFailure={hasAnyFailure}
+        allFailedCompletely={allFailedCompletely}
+        isCopied={isCopied}
+        errorMessage={errorMessage}
+        isZeroSuccessMessage={isZeroSuccessMessage}
+        onCopy={copyText}
+        onReset={handleReset}
+        onGoDashboard={() => navigate("/dashboard")}
+      />
     </div>
   )
 }

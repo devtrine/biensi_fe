@@ -1,19 +1,7 @@
-import ExcelJS from "exceljs"
+import type ExcelJS from "exceljs"
+import { MONTH_NAMES_ID } from "./months"
 
-export const PRODUCTION_MONTH_OPTIONS = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-] as const
+export const PRODUCTION_MONTH_OPTIONS = MONTH_NAMES_ID
 
 export const PRODUCTION_TEMPLATE_FILENAME = "Template_Realisasi_Produksi.xlsx"
 
@@ -79,66 +67,4 @@ export function applyProductionSheetValidation(
       error: "Pilih nama bulan dari Januari sampai Desember.",
     }
   }
-}
-
-export function buildProductionTemplateWorkbook(
-  year: number = new Date().getFullYear()
-): ExcelJS.Workbook {
-  const wb = new ExcelJS.Workbook()
-  wb.creator = "Biensi HR Dashboard"
-  wb.created = new Date()
-
-  const sheets = getProductionTemplateSheets(year)
-  sheets.forEach((s) => {
-    const ws = wb.addWorksheet(s.sheetName.substring(0, 31), {
-      views: [{ state: "frozen", ySplit: 1 }],
-    })
-
-    s.rows.forEach((row, rowIdx) => {
-      const addedRow = ws.addRow(row)
-      if (rowIdx === 0) {
-        addedRow.height = 26
-        addedRow.eachCell((cell) => {
-          cell.fill = {
-            type: "pattern",
-            pattern: "solid",
-            fgColor: { argb: "FF0F172A" },
-          }
-          cell.font = {
-            name: "Calibri",
-            size: 11,
-            bold: true,
-            color: { argb: "FFFFFFFF" },
-          }
-          cell.alignment = {
-            vertical: "middle",
-            horizontal: "center",
-            wrapText: true,
-          }
-        })
-      } else {
-        addedRow.height = 20
-        addedRow.eachCell((cell) => {
-          cell.font = {
-            name: "Calibri",
-            size: 10,
-            color: { argb: "FF0F172A" },
-          }
-          cell.alignment = {
-            vertical: "middle",
-            horizontal: typeof cell.value === "number" ? "right" : "left",
-          }
-        })
-      }
-    })
-
-    if (s.sheetName === "Data Produksi") {
-      ws.columns = [{ width: 18 }, { width: 12 }, { width: 22 }]
-      applyProductionSheetValidation(ws)
-    } else {
-      ws.columns = [{ width: 26 }, { width: 95 }]
-    }
-  })
-
-  return wb
 }
