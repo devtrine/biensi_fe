@@ -205,6 +205,7 @@ export interface ScopeGroup {
     // Tambahan status karyawan non-reguler dari backend agar tidak tergabung ke Internship
     perbantuan?: number
     borongan?: number
+    mitra?: number
   }
   budgetBreakdown?: {
     source: string

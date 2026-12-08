@@ -110,7 +110,7 @@ export function resolveAttendanceByYear(
   return { hqByMonth, storeByMonth, latestHq, latestStore, latestMonth }
 }
 
-// [FIX] Gunakan key string agar mendukung nomor utama (18-21) sekaligus sub-nomor ('21.1' Perbantuan, '21.2' Borongan)
+// [FIX] Gunakan key string agar mendukung nomor utama (18-21) sekaligus sub-nomor ('21.1' Perbantuan, '21.2' Borongan, '21.3' Mitra)
 const EMPLOYMENT_STANDARD_KEYS: Record<string, keyof NonNullable<ScopeGroup["byEmploymentStandard"]>> = {
   "18": "pkwtt",
   "19": "pkwt",
@@ -118,6 +118,7 @@ const EMPLOYMENT_STANDARD_KEYS: Record<string, keyof NonNullable<ScopeGroup["byE
   "21": "internship",
   "21.1": "perbantuan",
   "21.2": "borongan",
+  "21.3": "mitra",
 }
 
 function resolveBpjsMetric(

@@ -507,6 +507,22 @@ export const dashboardMetricsCatalog: DashboardMetric[] = [
     statusLabel: '-'
   },
   {
+    no: '21.3',
+    category: 'Employment Type',
+    name: 'Mitra',
+    formulae: 'Number & Percentage',
+    target: 'Partner Capacity',
+    totalCorporate: 0,
+    hq: 0,
+    store: 0,
+    unit: 'percentage',
+    formattedCorporate: '-',
+    formattedHQ: '-',
+    formattedStore: '-',
+    status: 'neutral',
+    statusLabel: '-'
+  },
+  {
     no: 22,
     category: 'Employment Type',
     name: 'Kontrak Segera Habis (<= 30 hr)',
