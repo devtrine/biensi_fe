@@ -32,7 +32,7 @@ const AGE_CATEGORIES = [
 const TENURE_LABELS = [
   '< 1 tahun',
   '1 – 3 tahun',
-  '> 3 – 5 tahun',
+  '3 – 5 tahun',
   '> 5 – 7 tahun',
   '> 7 – 10 tahun',
   '> 10 tahun',

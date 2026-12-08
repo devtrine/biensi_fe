@@ -202,6 +202,9 @@ export interface ScopeGroup {
     pkwt?: number
     partTime?: number
     internship?: number
+    // Tambahan status karyawan non-reguler dari backend agar tidak tergabung ke Internship
+    perbantuan?: number
+    borongan?: number
   }
   budgetBreakdown?: {
     source: string

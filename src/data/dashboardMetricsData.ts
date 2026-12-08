@@ -472,6 +472,40 @@ export const dashboardMetricsCatalog: DashboardMetric[] = [
     status: 'neutral',
     statusLabel: '-'
   },
+  // Pisahkan baris Perbantuan & Borongan memakai sub-nomor ('21.1', '21.2') seperti pola '24.1'/'24.2'
+  // agar tidak menggeser penomoran metrik #22 ke bawah dan angka Internship sesuai rekap HR
+  {
+    no: '21.1',
+    category: 'Employment Type',
+    name: 'Perbantuan',
+    formulae: 'Number & Percentage',
+    target: 'Operational Support',
+    totalCorporate: 0,
+    hq: 0,
+    store: 0,
+    unit: 'percentage',
+    formattedCorporate: '-',
+    formattedHQ: '-',
+    formattedStore: '-',
+    status: 'neutral',
+    statusLabel: '-'
+  },
+  {
+    no: '21.2',
+    category: 'Employment Type',
+    name: 'Borongan',
+    formulae: 'Number & Percentage',
+    target: 'Piecework Capacity',
+    totalCorporate: 0,
+    hq: 0,
+    store: 0,
+    unit: 'percentage',
+    formattedCorporate: '-',
+    formattedHQ: '-',
+    formattedStore: '-',
+    status: 'neutral',
+    statusLabel: '-'
+  },
   {
     no: 22,
     category: 'Employment Type',
