@@ -110,12 +110,15 @@ export function resolveAttendanceByYear(
   return { hqByMonth, storeByMonth, latestHq, latestStore, latestMonth }
 }
 
-const EMPLOYMENT_STANDARD_KEYS = {
-  18: "pkwtt",
-  19: "pkwt",
-  20: "partTime",
-  21: "internship",
-} as const
+// [FIX] Gunakan key string agar mendukung nomor utama (18-21) sekaligus sub-nomor ('21.1' Perbantuan, '21.2' Borongan)
+const EMPLOYMENT_STANDARD_KEYS: Record<string, keyof NonNullable<ScopeGroup["byEmploymentStandard"]>> = {
+  "18": "pkwtt",
+  "19": "pkwt",
+  "20": "partTime",
+  "21": "internship",
+  "21.1": "perbantuan",
+  "21.2": "borongan",
+}
 
 function resolveBpjsMetric(
   m: DashboardMetric,
@@ -391,8 +394,9 @@ export function resolveDashboardMetrics(
       }
     }
 
-    if (typeof m.no === "number" && m.no in EMPLOYMENT_STANDARD_KEYS && corp.byEmploymentStandard) {
-      const key = EMPLOYMENT_STANDARD_KEYS[m.no as keyof typeof EMPLOYMENT_STANDARD_KEYS]
+    // [FIX] String(m.no) agar mendukung metrik bernomor angka (18-21) maupun sub-nomor string ('21.1', '21.2')
+    if (String(m.no) in EMPLOYMENT_STANDARD_KEYS && corp.byEmploymentStandard) {
+      const key = EMPLOYMENT_STANDARD_KEYS[String(m.no)]
       const cVal = corp.byEmploymentStandard[key] || 0
       const hVal = hq?.byEmploymentStandard?.[key] || 0
       const sVal = store?.byEmploymentStandard?.[key] || 0
