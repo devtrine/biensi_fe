@@ -69,3 +69,40 @@ export async function getReportingPeriods(): Promise<ReportingPeriodItem[]> {
     return []
   }
 }
+
+// [FIX] Export laporan dashboard (Excel .xlsx / PDF .pdf) langsung dari Backend sesuai filter aktif
+export async function exportDashboardReport(
+  format: "xlsx" | "pdf",
+  year: string,
+  scope: string,
+  month?: string,
+  spYear?: string,
+  orgFilters?: DashboardOrgFilters
+): Promise<void> {
+  const params = new URLSearchParams()
+  params.append("format", format)
+  if (year) params.append("year", year)
+  if (scope) params.append("scope", scope)
+  if (month) params.append("month", month)
+  if (spYear) params.append("spYear", spYear)
+  if (orgFilters?.division) params.append("division", orgFilters.division)
+  if (orgFilters?.department) params.append("department", orgFilters.department)
+  if (orgFilters?.storeType) params.append("storeType", orgFilters.storeType)
+  if (orgFilters?.regional) params.append("regional", orgFilters.regional)
+
+  const response = await api.get<Blob>(`/dashboard/export?${params.toString()}`, {
+    responseType: "blob",
+  })
+
+  const mo = String(month || "01").padStart(2, "0")
+  const sc = String(scope || "Corporate").replace(/[^a-zA-Z0-9_-]/g, "")
+  const filename = `HR_Dashboard_Report_${year}-${mo}_${sc}.${format}`
+  const blobUrl = URL.createObjectURL(response.data)
+  const link = document.createElement("a")
+  link.href = blobUrl
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(blobUrl)
+}

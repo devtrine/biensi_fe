@@ -12,6 +12,7 @@ import {
   RefreshCw,
   AlertCircle,
   Filter,
+  Download, // [FIX] Icon tombol Export Report
 } from "lucide-react"
 import { ExecutiveHeroMetrics } from "../../components/dashboard/ExecutiveHeroMetrics"
 import { ExecutiveVisualCharts } from "../../components/dashboard/ExecutiveVisualCharts"
@@ -27,6 +28,7 @@ import {
   useReportingPeriods,
 } from "../../hooks/use-dashboard"
 import { usePersistedState } from "../../hooks/use-persisted-state"
+import { exportDashboardReport } from "../../services/dashboard.service" // [FIX] Export Excel & PDF
 import { MONTH_OPTIONS } from "../../lib/months"
 import type { CostBreakdownItem } from "../../types/dashboard"
 import type { Department, Division } from "../../types/employee"
@@ -254,6 +256,26 @@ export const DashboardPage: React.FC = () => {
 
   const queryClient = useQueryClient()
   const [isManualReloading, setIsManualReloading] = useState(false)
+  // [FIX] State menu & loading untuk Export Report (Excel / PDF)
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false)
+  const [isExportingFormat, setIsExportingFormat] = useState<"xlsx" | "pdf" | null>(null)
+
+  const handleExportReport = async (format: "xlsx" | "pdf") => {
+    setIsExportMenuOpen(false)
+    setIsExportingFormat(format)
+    try {
+      await exportDashboardReport(
+        format,
+        selectedYear,
+        selectedScope,
+        selectedMonth,
+        spYearFilter,
+        orgFiltersPayload
+      )
+    } finally {
+      setIsExportingFormat(null)
+    }
+  }
 
   const handleManualReload = async () => {
     setIsManualReloading(true)
@@ -460,6 +482,42 @@ export const DashboardPage: React.FC = () => {
               <UploadCloud className="w-4 h-4" />
               <span>Impor Excel</span>
             </button>
+          )}
+
+          {/* [FIX] Tombol Export Report (Excel / PDF) mengikuti filter aktif */}
+          {modulePermissions.canExport && Boolean(dashboardResponse) && (
+            <div className="relative">
+              <button
+                type="button"
+                disabled={isExportingFormat !== null}
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                className="flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded-xl text-sm font-bold shadow-xs cursor-pointer transition-all"
+              >
+                <Download className="w-4 h-4" />
+                <span>{isExportingFormat ? `Mengekspor ${isExportingFormat.toUpperCase()}...` : "Export Report"}</span>
+                <ChevronDown className="w-4 h-4 text-slate-300" />
+              </button>
+              {isExportMenuOpen && (
+                <div className="absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-60 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40">
+                  <button
+                    type="button"
+                    onClick={() => handleExportReport("xlsx")}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <div className="text-xs font-bold text-slate-900">Export Excel (.xlsx)</div>
+                    <div className="text-[11px] text-slate-500">Data lengkap multi-sheet</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExportReport("pdf")}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <div className="text-xs font-bold text-slate-900">Export PDF (.pdf)</div>
+                    <div className="text-[11px] text-slate-500">Executive resume siap presentasi</div>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           <div className="relative" ref={monthDropdownRef}>
