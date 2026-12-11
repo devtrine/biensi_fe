@@ -13,6 +13,7 @@ import {
   getSpAvailableYears,
   resolveDashboardMetrics,
 } from '../../lib/dashboardMetrics';
+import { clearSessionAndRedirect, isTokenExpired } from '../../lib/session';
 import type { MainDashboardResponse } from '../../types/dashboard';
 
 interface ExecutiveMetricsTableProps {
@@ -135,6 +136,10 @@ export const ExecutiveMetricsTable: React.FC<ExecutiveMetricsTableProps> = ({
 
   const handleExportCSV = () => {
     if (!canExportCsv) return;
+    if (isTokenExpired(localStorage.getItem('token'))) {
+      clearSessionAndRedirect('expired');
+      return;
+    }
     const headers = ['No', 'Kategori', 'Nama Metrik', 'Formula', 'Target', 'Total Corporate', 'HQ', 'Store', 'Status'];
     const rows = filteredMetrics.map((m) => [
       m.no,

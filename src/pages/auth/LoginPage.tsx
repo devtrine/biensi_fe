@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   CircleUserRound,
   Lock,
@@ -17,6 +17,8 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isSessionExpired = searchParams.get('reason') === 'expired'
   const loginMutation = useLogin()
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -96,6 +98,13 @@ export const LoginPage: React.FC = () => {
               />
               </div>
             </div>
+
+            {!errorMessage && isSessionExpired && (
+              <div className="w-full mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>Sesi Anda telah berakhir. Silakan login kembali untuk melanjutkan.</span>
+              </div>
+            )}
 
             {errorMessage && (
               <div className="w-full mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2.5 animate-in fade-in duration-200">

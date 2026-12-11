@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from "axios"
+import { clearSessionAndRedirect, isTokenExpired } from "../session"
 
 const RAW_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1"
 export const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "")
@@ -11,8 +12,15 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  const reqUrl = config.url || ""
+  const isAuthEndpoint = reqUrl.includes("/auth/login") || reqUrl.includes("/auth/logout")
   const token = localStorage.getItem("token")
-  if (token && token !== "undefined" && token !== "null") {
+
+  if (!isAuthEndpoint && token && token !== "undefined" && token !== "null") {
+    if (isTokenExpired(token)) {
+      clearSessionAndRedirect("expired")
+      return Promise.reject(new axios.Cancel("Sesi Anda telah berakhir. Silakan masuk kembali."))
+    }
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
@@ -25,11 +33,7 @@ api.interceptors.response.use(
       const reqUrl = error.config?.url || ""
       const isAuthEndpoint = reqUrl.includes("/auth/login") || reqUrl.includes("/auth/logout")
       if (!isAuthEndpoint && typeof window !== "undefined") {
-        localStorage.removeItem("token")
-        localStorage.removeItem("user")
-        if (window.location.pathname !== "/login") {
-          window.location.replace("/login")
-        }
+        clearSessionAndRedirect("expired")
       }
     }
     return Promise.reject(error)

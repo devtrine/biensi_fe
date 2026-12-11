@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import * as authService from "../services/auth.service"
+import { clearSessionStorage, isTokenExpired } from "../lib/session"
 import type { LoginPayload, UserProfile } from "../types/auth"
 
 export function useCurrentUser() {
@@ -7,7 +8,8 @@ export function useCurrentUser() {
     queryKey: ["auth", "me"],
     queryFn: async () => {
       const token = localStorage.getItem("token")
-      if (!token || token === "undefined" || token === "null") {
+      if (!token || token === "undefined" || token === "null" || isTokenExpired(token)) {
+        clearSessionStorage()
         return null
       }
       try {
