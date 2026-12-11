@@ -15,6 +15,7 @@ interface AttendanceTrendCardProps {
   selectedMonth?: string;
   activePeriodMonthNum: number;
   fullWidth: boolean;
+  isOrgFilterActive?: boolean;
 }
 
 interface AttendanceStatItem {
@@ -154,6 +155,7 @@ export const AttendanceTrendCard: React.FC<AttendanceTrendCardProps> = ({
   selectedMonth,
   activePeriodMonthNum,
   fullWidth,
+  isOrgFilterActive = false,
 }) => {
   const [hoveredHqKey, setHoveredHqKey] = useState<string | null>(null);
   const [hoveredStoreKey, setHoveredStoreKey] = useState<string | null>(null);
@@ -262,9 +264,16 @@ export const AttendanceTrendCard: React.FC<AttendanceTrendCardProps> = ({
               Tingkat Kehadiran Bulanan (% Kehadiran HQ vs Store)
             </h3>
           </div>
-          <span className="text-xs font-mono font-semibold text-slate-600">
-            Rekap: {activeAttPeriodBadge}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-mono font-semibold text-slate-600">
+              Rekap: {activeAttPeriodBadge}
+            </span>
+            {isOrgFilterActive && (
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                Agregat HQ/Store
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="pt-2">

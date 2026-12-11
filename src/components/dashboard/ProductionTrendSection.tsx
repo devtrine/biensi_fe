@@ -9,6 +9,7 @@ interface ProductionTrendSectionProps {
   selectedYear: string;
   activePeriodYear: number;
   activePeriodMonthNum: number;
+  isOrgFilterActive?: boolean;
 }
 
 export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
@@ -16,6 +17,7 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
   selectedYear,
   activePeriodYear,
   activePeriodMonthNum,
+  isOrgFilterActive = false,
 }) => {
   const rawProductionHistory = Array.isArray(productionHistory) ? productionHistory : [];
   const productionItems = rawProductionHistory
@@ -134,6 +136,11 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
               </h3>
             </div>
             <div className="flex items-center gap-2">
+              {isOrgFilterActive && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                  Agregat Corporate
+                </span>
+              )}
               <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 font-bold border border-purple-200">
                 {filledProductionMonths}/12 Bulan • Total: {totalProductionYear.toLocaleString('id-ID')} Unit
               </span>

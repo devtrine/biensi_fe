@@ -373,15 +373,30 @@ export function resolveDashboardMetrics(
 
     if (m.category === "Employee Level") {
       const levelName = m.name
+      const legacyKey =
+        levelName === "CEO/Director"
+          ? "Direktur/CEO"
+          : levelName === "VP"
+            ? "GM/VP"
+            : undefined
       const demoLevel = apiDemo?.distribution?.byEmployeeLevel
       const fallbackLevelCount = Array.isArray(demoLevel)
-        ? (demoLevel.find((x) => x.level === levelName)?.count ?? 0)
+        ? (demoLevel.find((x) => x.level === levelName || (legacyKey && x.level === legacyKey))?.count ?? 0)
         : 0
-      const cVal = corp?.byEmployeeLevel14?.[levelName] ?? fallbackLevelCount
-      const hVal = hq?.byEmployeeLevel14?.[levelName] ?? 0
-      const sVal = store?.byEmployeeLevel14?.[levelName] ?? 0
+      const cVal =
+        corp?.byEmployeeLevel14?.[levelName] ??
+        (legacyKey ? corp?.byEmployeeLevel14?.[legacyKey] : undefined) ??
+        fallbackLevelCount
+      const hVal =
+        hq?.byEmployeeLevel14?.[levelName] ??
+        (legacyKey ? hq?.byEmployeeLevel14?.[legacyKey] : undefined) ??
+        0
+      const sVal =
+        store?.byEmployeeLevel14?.[levelName] ??
+        (legacyKey ? store?.byEmployeeLevel14?.[legacyKey] : undefined) ??
+        0
       let lbl = "Sesuai Budget"
-      if (levelName === "Direktur/CEO") lbl = "Ramping"
+      if (levelName === "CEO/Director") lbl = "Ramping"
       else if (levelName.includes("Store") || levelName === "Kasir" || levelName === "Sales Advisor" || levelName === "Vm Store") lbl = "Sesuai Toko"
       return {
         ...m,
@@ -537,9 +552,9 @@ export function resolveDashboardMetrics(
         totalCorporate: cCount,
         hq: hCount,
         store: sCount,
-        formattedCorporate: cCount > 0 ? `${cCount.toLocaleString()} FTE (Total Corporate)` : "-",
-        formattedHQ: hCount > 0 ? `${hCount.toLocaleString()} FTE (HQ Base)` : "-",
-        formattedStore: sCount > 0 ? `${sCount.toLocaleString()} FTE (Store Base)` : "-",
+        formattedCorporate: cCount > 0 ? `${cCount.toLocaleString()} HC (Total Corporate)` : "-",
+        formattedHQ: hCount > 0 ? `${hCount.toLocaleString()} HC (HQ Base)` : "-",
+        formattedStore: sCount > 0 ? `${sCount.toLocaleString()} HC (Store Base)` : "-",
         status: cCount > 0 ? "optimal" : "neutral",
         statusLabel: cCount > 0 ? "Tersedia" : "-",
       }
@@ -614,7 +629,7 @@ export function resolveDashboardMetrics(
         totalCorporate: rev,
         hq: 0,
         store: sRev,
-        formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(2)} Jt / FTE` : "-",
+        formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(2)} Jt / HC` : "-",
         formattedHQ: "Support Non-Direct Sales",
         formattedStore: sRev > 0 ? `Rp ${(sRev / 1e6).toFixed(2)} Jt / Store Assoc` : "-",
         status: "optimal",
@@ -656,8 +671,8 @@ export function resolveDashboardMetrics(
 
       if (resolvedProduction.hasProductionData && prodCount > 0) {
         totalCorporateVal = resolvedProduction.outputPerProductionEmployee
-        formattedCorporate = `${resolvedProduction.outputPerProductionEmployee.toLocaleString("id-ID")} Unit / FTE SC\n(Produksi: ${resolvedProduction.productionQty.toLocaleString("id-ID")} | ${resolvedProduction.ratioText})`
-        formattedHQ = `${resolvedProduction.outputPerProductionEmployee.toLocaleString("id-ID")} Unit / FTE SC (${prodCount} FTE)`
+        formattedCorporate = `${resolvedProduction.outputPerProductionEmployee.toLocaleString("id-ID")} Unit / HC SC\n(Produksi: ${resolvedProduction.productionQty.toLocaleString("id-ID")} | ${resolvedProduction.ratioText})`
+        formattedHQ = `${resolvedProduction.outputPerProductionEmployee.toLocaleString("id-ID")} Unit / HC SC (${prodCount} HC)`
       } else if (resolvedProduction.hasProductionData) {
         totalCorporateVal = resolvedProduction.productionQty
         formattedCorporate = `Produksi: ${resolvedProduction.productionQty.toLocaleString("id-ID")} Unit`
@@ -692,7 +707,7 @@ export function resolveDashboardMetrics(
         totalCorporate: rev,
         hq: 0,
         store: sRev,
-        formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(1)} Jt Output / FTE` : "-",
+        formattedCorporate: rev > 0 ? `Rp ${(rev / 1e6).toFixed(1)} Jt Output / HC` : "-",
         formattedHQ: "Support Distribusi & IT",
         formattedStore: sRev > 0 ? `Rp ${(sRev / 1e6).toFixed(1)} Jt / Store Assoc` : "-",
         status: "optimal",

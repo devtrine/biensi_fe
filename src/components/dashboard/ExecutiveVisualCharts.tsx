@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Calendar,
+  Filter,
+  RefreshCw,
 } from 'lucide-react';
 import { MONTH_NAMES_ID, MONTH_SHORT_ID } from '../../lib/months';
 import { resolveProductivityMetrics } from '../../lib/productivity';
@@ -33,6 +35,8 @@ interface ExecutiveVisualChartsProps {
   departmentFilter?: string;
   storeTypeFilter?: string;
   regionalFilter?: string;
+  isAnyFilterActive?: boolean;
+  isFilterLoading?: boolean;
   spYearFilter?: string;
   onSpYearFilterChange?: (val: string) => void;
   permissions?: {
@@ -56,6 +60,8 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
   departmentFilter,
   storeTypeFilter,
   regionalFilter,
+  isAnyFilterActive = false,
+  isFilterLoading = false,
   spYearFilter = 'ALL',
   onSpYearFilterChange,
   permissions,
@@ -87,6 +93,23 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
   const dynamicStoreHeadcount = apiDemo?.storeHeadcount || 0;
   const dynamicHqHeadcount = apiDemo?.hqHeadcount || 0;
   const totalHeadcount = apiDemo?.totalHeadcount || 0;
+
+  const filterKey = [
+    divisionFilter || '',
+    departmentFilter || '',
+    storeTypeFilter || '',
+    regionalFilter || '',
+  ].join('|');
+
+  const activeFilterChips = [
+    divisionFilter ? `Divisi: ${divisionFilter.split('(')[0].trim()}` : null,
+    departmentFilter ? `Dept: ${departmentFilter.split('(')[0].trim()}` : null,
+    storeTypeFilter ? `Tipe: ${storeTypeFilter}` : null,
+    regionalFilter ? `Area: ${regionalFilter.split('(')[0].trim()}` : null,
+  ].filter(Boolean) as string[];
+
+  const hasHqFilterOnly = Boolean((divisionFilter || departmentFilter) && !storeTypeFilter && !regionalFilter);
+  const hasStoreFilterActive = Boolean(storeTypeFilter || regionalFilter);
 
   const rawTrajectory: HeadcountTrajectoryItem[] =
     dashboardData?.headcountTrajectory ||
@@ -203,12 +226,9 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
 
   if (departmentFilter && !departmentFilter.includes('Semua')) {
     const cleanDept = departmentFilter.split('(')[0].trim().toUpperCase();
-    const specificDept = (apiProd?.costByDepartment || []).filter(
+    displayCostItems = (apiProd?.costByDepartment || []).filter(
       (d) => (d.name || '').toUpperCase() === cleanDept
     );
-    if (specificDept.length > 0) {
-      displayCostItems = specificDept;
-    }
   }
 
   const labourCategories = displayCostItems.map((d) => d.name || d.division || 'Uncategorized');
@@ -310,28 +330,20 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
     if (storeTypeFilter && !storeTypeFilter.includes('Semua')) {
       const sType = String(s.storeType || '').toUpperCase();
       const sName = String(s.storeName || '').toUpperCase();
-      if (storeTypeFilter.toLowerCase().includes('family') && !sType.includes('FAMILY') && !sName.startsWith('FS')) return false;
-      if (storeTypeFilter.toLowerCase().includes('showroom') && !sType.includes('SHOWROOM') && !sName.startsWith('SHOWROOM')) return false;
-      if (storeTypeFilter.toLowerCase().includes('counter') && !sType.includes('COUNTER') && !sName.startsWith('COUNTER')) return false;
+      const fType = storeTypeFilter.toLowerCase();
+      if (fType.includes('family') && !sType.includes('FAMILY') && sType !== 'FS' && !sName.startsWith('FS')) return false;
+      if (fType.includes('showroom') && !sType.includes('SHOWROOM') && !sType.includes('MALL') && !sName.startsWith('SHOWROOM')) return false;
+      if (fType.includes('counter') && !sType.includes('COUNTER') && !sType.includes('YDS') && !sType.includes('DEPT') && !sName.startsWith('COUNTER')) return false;
     }
     return true;
   });
 
-  const topStores = (filteredLeaderboard.length > 0 ? filteredLeaderboard : rawLeaderboard).slice(0, 7);
-  const salesMonths =
-    topStores.length > 0
-      ? topStores.map((s) =>
-          s.storeName.replace('FAMILY STORE', 'FS').replace('SHOWROOM', 'SR').slice(0, 16)
-        )
-      : ['FS KEPATIHAN', 'FS GARUT', 'FS TASIK', 'FS CSB', 'FS TEGAL', 'FS CIANJUR', 'FS SUBANG'];
-  const salesMiliarData =
-    topStores.length > 0
-      ? topStores.map((s) => Number(((s.netSales || 0) / 1000000000).toFixed(2)))
-      : [0, 0, 0, 0, 0, 0, 0];
-  const payrollRatioData =
-    topStores.length > 0
-      ? topStores.map((s) => parseFloat(s.labourCostRatio || '0'))
-      : [0, 0, 0, 0, 0, 0, 0];
+  const topStores = (hasStoreFilterActive ? filteredLeaderboard : rawLeaderboard).slice(0, 7);
+  const salesMonths = topStores.map((s) =>
+    s.storeName.replace('FAMILY STORE', 'FS').replace('SHOWROOM', 'SR').slice(0, 16)
+  );
+  const salesMiliarData = topStores.map((s) => Number(((s.netSales || 0) / 1000000000).toFixed(2)));
+  const payrollRatioData = topStores.map((s) => parseFloat(s.labourCostRatio || '0'));
 
   const salesProductivityOptions: ApexCharts.ApexOptions = {
     chart: {
@@ -439,6 +451,13 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
               <Calendar className="w-3.5 h-3.5" />
               Demografi: {activePeriodLabel}
             </span>
+            {isAnyFilterActive && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <Filter className="w-3 h-3" />
+                {activeFilterChips.join(' • ')}
+                {isFilterLoading && <RefreshCw className="w-3 h-3 animate-spin ml-1" />}
+              </span>
+            )}
           </div>
           <p className="text-sm text-slate-600 mt-0.5">
             Eksplorasi visual komprehensif
@@ -477,7 +496,13 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
                 </div>
 
                 <div className="pt-3">
-                  <Chart options={headcountChartOptions} series={headcountSeries} type="bar" height={280} />
+                  <Chart
+                    key={`hc-traj-${selectedScope}-${selectedYear}-${selectedMonth}-${filterKey}-${totalHeadcount}`}
+                    options={headcountChartOptions}
+                    series={headcountSeries}
+                    type="bar"
+                    height={280}
+                  />
                 </div>
               </div>
 
@@ -549,7 +574,19 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
                 </div>
 
                 <div className="pt-3">
-                  <Chart options={labourCostChartOptions} series={labourCostSeries} type="bar" height={280} />
+                  {displayCostItems.length > 0 ? (
+                    <Chart
+                      key={`labour-${selectedScope}-${selectedYear}-${selectedMonth}-${filterKey}-${displayCostItems.length}`}
+                      options={labourCostChartOptions}
+                      series={labourCostSeries}
+                      type="bar"
+                      height={280}
+                    />
+                  ) : (
+                    <div className="h-[280px] flex items-center justify-center text-xs text-slate-400 font-mono border border-dashed border-slate-200 rounded-xl">
+                      Tidak ada data labour cost untuk filter yang dipilih
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -581,6 +618,7 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
           selectedMonth={selectedMonth}
           activePeriodLabel={activePeriodLabel}
           totalHeadcount={totalHeadcount}
+          filterKey={filterKey}
         />
       )}
 
@@ -689,6 +727,7 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
               selectedMonth={selectedMonth}
               activePeriodMonthNum={activePeriodMonthNum}
               fullWidth={!canViewTurnover}
+              isOrgFilterActive={isAnyFilterActive}
             />
           )}
         </div>
@@ -702,11 +741,16 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Briefcase className="w-4 h-4 text-slate-700" />
                     <h3 className="text-base font-bold text-slate-900 tracking-tight font-heading">
                       Produktivitas Penjualan &amp; Rasio Payroll vs Sales ({selectedYear})
                     </h3>
+                    {hasHqFilterOnly && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                        Leaderboard Berbasis Store
+                      </span>
+                    )}
                   </div>
                   <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
                     {peakSalesTitle}
@@ -714,13 +758,25 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
                 </div>
 
                 <div className="pt-3">
-                  <Chart options={salesProductivityOptions} series={salesProductivitySeries} type="line" height={270} />
+                  {topStores.length > 0 ? (
+                    <Chart
+                      key={`sales-prod-${selectedScope}-${selectedYear}-${selectedMonth}-${filterKey}-${topStores.length}`}
+                      options={salesProductivityOptions}
+                      series={salesProductivitySeries}
+                      type="line"
+                      height={270}
+                    />
+                  ) : (
+                    <div className="h-[270px] flex items-center justify-center text-xs text-slate-400 font-mono border border-dashed border-slate-200 rounded-xl">
+                      Tidak ada data toko yang sesuai dengan filter yang dipilih
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-3 gap-3">
                 <div className="bg-slate-50 p-2.5 rounded-xl text-center">
-                  <span className="text-xs text-slate-500 uppercase font-semibold block mb-0.5">Net Sales / FTE</span>
+                  <span className="text-xs text-slate-500 uppercase font-semibold block mb-0.5">Net Sales / HC</span>
                   <span className="text-base font-bold font-mono text-slate-900 tabular-nums">{netSalesPerFte}</span>
                 </div>
                 <div className="bg-slate-50 p-2.5 rounded-xl text-center">
@@ -757,6 +813,7 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
           selectedYear={selectedYear}
           activePeriodYear={activePeriodYear}
           activePeriodMonthNum={activePeriodMonthNum}
+          isOrgFilterActive={isAnyFilterActive}
         />
       )}
     </div>

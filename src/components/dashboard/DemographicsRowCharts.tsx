@@ -11,13 +11,20 @@ interface DemographicsRowChartsProps {
   selectedMonth?: string;
   activePeriodLabel: string;
   totalHeadcount: number;
+  filterKey?: string;
 }
 
 const STANDARD_14_LEVELS = [
-  'Direktur/CEO', 'GM/VP', 'Manager', 'Asst Man', 'Head', 'Asst Head',
+  'CEO/Director', 'VP', 'Manager', 'Asst Man', 'Head', 'Asst Head',
   'Leader', 'Staff', 'Operator', 'Store Leader', 'Asst Store Leader',
   'Kasir', 'Vm Store', 'Sales Advisor',
 ];
+
+const normalizeDisplayLevelName = (level: string): string => {
+  if (level === 'Direktur/CEO' || level === 'Director/CEO') return 'CEO/Director';
+  if (level === 'GM/VP') return 'VP';
+  return level;
+};
 
 const AGE_CATEGORIES = [
   '< 21 Thn',
@@ -64,6 +71,7 @@ export const DemographicsRowCharts: React.FC<DemographicsRowChartsProps> = ({
   selectedMonth,
   activePeriodLabel,
   totalHeadcount,
+  filterKey = 'all',
 }) => {
   const { male: genderLaki, female: genderPerempuan } = extractGenderCounts(
     apiDemo?.distribution?.byGender
@@ -135,7 +143,10 @@ export const DemographicsRowCharts: React.FC<DemographicsRowChartsProps> = ({
   const rawEmployeeLevels =
     Array.isArray(apiDemo?.distribution?.byEmployeeLevel) &&
     apiDemo.distribution.byEmployeeLevel.length > 0
-      ? apiDemo.distribution.byEmployeeLevel
+      ? apiDemo.distribution.byEmployeeLevel.map((item) => ({
+          ...item,
+          level: normalizeDisplayLevelName(item.level),
+        }))
       : STANDARD_14_LEVELS.map((level) => ({ level, count: 0 }));
 
   const employeeLevels = rawEmployeeLevels.map((item) => ({
@@ -219,7 +230,7 @@ export const DemographicsRowCharts: React.FC<DemographicsRowChartsProps> = ({
 
           <div className="py-2 flex justify-center">
             <Chart
-              key={`gender-${selectedScope}-${selectedYear}-${selectedMonth}-${genderTotal}`}
+              key={`gender-${selectedScope}-${selectedYear}-${selectedMonth}-${filterKey}-${genderTotal}`}
               options={genderDonutOptions}
               series={genderSeries}
               type="donut"
@@ -350,7 +361,13 @@ export const DemographicsRowCharts: React.FC<DemographicsRowChartsProps> = ({
           </div>
 
           <div className="pt-2">
-            <Chart options={levelFunnelOptions} series={levelSeries} type="bar" height={420} />
+            <Chart
+              key={`level-${selectedScope}-${selectedYear}-${selectedMonth}-${filterKey}-${totalHeadcount}`}
+              options={levelFunnelOptions}
+              series={levelSeries}
+              type="bar"
+              height={420}
+            />
           </div>
         </div>
         <div className="pt-3 border-t border-slate-100 text-xs font-medium text-slate-600 flex items-center justify-between">

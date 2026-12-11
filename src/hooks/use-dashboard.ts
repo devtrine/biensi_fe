@@ -17,6 +17,34 @@ export function useDashboardSummary(
   })
 }
 
+export function useVisualAnalyticsSummary(
+  year: string = String(new Date().getFullYear()),
+  scope: string = "Corporate",
+  month?: string,
+  spYear?: string,
+  orgFilters?: dashboardService.DashboardOrgFilters,
+  enabled: boolean = false
+) {
+  const normScope = scope === "hq" ? "HQ" : scope === "store" ? "Store" : "Corporate"
+  return useQuery({
+    queryKey: [
+      "visualAnalyticsSummary",
+      year,
+      normScope,
+      month,
+      spYear,
+      orgFilters?.division || "",
+      orgFilters?.department || "",
+      orgFilters?.storeType || "",
+      orgFilters?.regional || "",
+    ],
+    queryFn: () =>
+      dashboardService.getDashboardSummary(year, normScope, month, spYear, false, orgFilters),
+    enabled,
+    placeholderData: (previousData) => previousData,
+  })
+}
+
 export function useReportingPeriods() {
   return useQuery({
     queryKey: ["reportingPeriods"],

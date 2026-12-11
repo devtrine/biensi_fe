@@ -10,12 +10,20 @@ export interface ReportingPeriodItem {
   periodEnd: string
 }
 
+export interface DashboardOrgFilters {
+  division?: string
+  department?: string
+  storeType?: string
+  regional?: string
+}
+
 export async function getDashboardSummary(
   year: string = String(new Date().getFullYear()),
   scope: string = "Corporate",
   month?: string,
   spYear?: string,
-  includeAttendance: boolean = true
+  includeAttendance: boolean = true,
+  orgFilters?: DashboardOrgFilters
 ): Promise<MainDashboardResponse | null> {
   try {
     const params = new URLSearchParams()
@@ -24,6 +32,10 @@ export async function getDashboardSummary(
 
     if (month) params.append("month", month)
     if (spYear) params.append("spYear", spYear)
+    if (orgFilters?.division) params.append("division", orgFilters.division)
+    if (orgFilters?.department) params.append("department", orgFilters.department)
+    if (orgFilters?.storeType) params.append("storeType", orgFilters.storeType)
+    if (orgFilters?.regional) params.append("regional", orgFilters.regional)
 
     const [summaryRes, attHistoryRes] = await Promise.all([
       api.get<ApiResponse<MainDashboardResponse>>(

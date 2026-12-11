@@ -90,7 +90,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           ? `vs target: ≤ ${prod.targetDecimal} (As per Budget)`
           : `vs target: > ${prod.targetDecimal} (Evaluasi)`;
 
-  const supplyChainFteDisplay = `${prod.productionHeadcount} FTE`;
+  const supplyChainHcDisplay = `${prod.productionHeadcount} HC`;
   const productionQtyDisplay = prod.hasProductionData
     ? `${prod.productionQty.toLocaleString('id-ID')} Unit`
     : 'Belum diinput';
@@ -181,7 +181,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
             <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
               {revenuePerFteDisplay}
             </span>
-            <span className="text-sm text-slate-300 font-mono font-medium">Jt / FTE / Bln</span>
+            <span className="text-sm text-slate-300 font-mono font-medium">Jt / HC / Bln</span>
           </div>
 
           <div className="mt-2.5 flex items-center gap-2 text-xs">
@@ -237,7 +237,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
                 <span className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white tabular-nums">
                   {prod.outputPerProductionEmployee.toLocaleString('id-ID')}
                 </span>
-                <span className="text-sm text-purple-300 font-mono font-medium">Unit / FTE SC</span>
+                <span className="text-sm text-purple-300 font-mono font-medium">Unit / HC SC</span>
               </>
             ) : (
               <>
@@ -262,7 +262,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">
             <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">TENAGA KERJA SUPPLY CHAIN</span>
             <span className="text-base font-bold font-mono text-white tabular-nums">
-              {supplyChainFteDisplay}
+              {supplyChainHcDisplay}
             </span>
           </div>
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">

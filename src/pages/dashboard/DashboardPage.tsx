@@ -21,6 +21,7 @@ import { useCurrentUser } from "../../hooks/use-auth"
 import { hasPermission } from "../../lib/permissions"
 import {
   useDashboardSummary,
+  useVisualAnalyticsSummary,
   useDivisions,
   useDepartments,
   useReportingPeriods,
@@ -154,6 +155,64 @@ export const DashboardPage: React.FC = () => {
     modulePermissions.attendance
   )
 
+  const isHqFilterDisabled = selectedScope === "store"
+  const isStoreFilterDisabled = selectedScope === "hq"
+
+  const effectiveDivision =
+    !isHqFilterDisabled && divisionFilter && divisionFilter !== "Semua Divisi"
+      ? divisionFilter
+      : undefined
+  const effectiveDepartment =
+    !isHqFilterDisabled && departmentFilter && departmentFilter !== "Semua Departemen"
+      ? departmentFilter
+      : undefined
+  const effectiveStoreType =
+    !isStoreFilterDisabled && storeTypeFilter && storeTypeFilter !== "Semua Tipe Store"
+      ? storeTypeFilter
+      : undefined
+  const effectiveRegional =
+    !isStoreFilterDisabled && regionalFilter && regionalFilter !== "Semua Area (Barat & Timur)"
+      ? regionalFilter
+      : undefined
+
+  const isAnyFilterActive = Boolean(
+    effectiveDivision || effectiveDepartment || effectiveStoreType || effectiveRegional
+  )
+
+  const orgFiltersPayload = useMemo(
+    () => ({
+      division: effectiveDivision,
+      department: effectiveDepartment,
+      storeType: effectiveStoreType,
+      regional: effectiveRegional,
+    }),
+    [effectiveDivision, effectiveDepartment, effectiveStoreType, effectiveRegional]
+  )
+
+  const {
+    data: visualAnalyticsResponse,
+    isFetching: isVisualFetching,
+    refetch: refetchVisual,
+  } = useVisualAnalyticsSummary(
+    selectedYear,
+    selectedScope,
+    selectedMonth,
+    spYearFilter,
+    orgFiltersPayload,
+    isAnyFilterActive
+  )
+
+  const visualDashboardData = useMemo(() => {
+    if (!isAnyFilterActive || !visualAnalyticsResponse) return dashboardResponse
+    return {
+      ...visualAnalyticsResponse,
+      attendanceHistory:
+        visualAnalyticsResponse.attendanceHistory && visualAnalyticsResponse.attendanceHistory.length > 0
+          ? visualAnalyticsResponse.attendanceHistory
+          : dashboardResponse?.attendanceHistory,
+    }
+  }, [isAnyFilterActive, visualAnalyticsResponse, dashboardResponse])
+
   const yearsWithDataSet = useMemo(() => {
     const set = new Set<string>()
     ;(reportingPeriods || []).forEach((p) => {
@@ -201,10 +260,14 @@ export const DashboardPage: React.FC = () => {
         queryKey: ["dashboardSummary"],
       })
       await queryClient.invalidateQueries({
+        queryKey: ["visualAnalyticsSummary"],
+      })
+      await queryClient.invalidateQueries({
         queryKey: ["reportingPeriods"],
       })
       await Promise.all([
         refetch(),
+        isAnyFilterActive ? refetchVisual() : Promise.resolve(),
         new Promise((resolve) => setTimeout(resolve, 500)),
       ])
     } finally {
@@ -271,7 +334,9 @@ export const DashboardPage: React.FC = () => {
 
   const availableDivisions = useMemo(() => {
     const list: Array<{ name: string; count?: number }> = []
-    const costDivs = dashboardResponse?.summary?.productivity?.costByDivision || []
+    const costDivs = (dashboardResponse?.summary?.productivity?.costByDivision || []).filter(
+      (d: CostBreakdownItem) => d.name && d.name.toUpperCase() !== "UNCATEGORIZED"
+    )
     const demoDivs = dashboardResponse?.summary?.demographics?.distribution?.byDivision || {}
 
     if (costDivs.length > 0) {
@@ -280,7 +345,9 @@ export const DashboardPage: React.FC = () => {
       })
     } else if (Object.keys(demoDivs).length > 0) {
       Object.entries(demoDivs).forEach(([name, count]) => {
-        list.push({ name, count: Number(count) })
+        if (name.toUpperCase() !== "UNCATEGORIZED") {
+          list.push({ name, count: Number(count) })
+        }
       })
     } else if (divisionsData && divisionsData.length > 0) {
       divisionsData.forEach((d: Division) => {
@@ -292,10 +359,13 @@ export const DashboardPage: React.FC = () => {
 
   const availableDepartments = useMemo(() => {
     const list: Array<{ name: string; count?: number; parentDivision?: string }> = []
-    const costDepts = dashboardResponse?.summary?.productivity?.costByDepartment || []
+    const costDepts = (dashboardResponse?.summary?.productivity?.costByDepartment || []).filter(
+      (d: CostBreakdownItem) => d.name && d.name.toUpperCase() !== "UNCATEGORIZED"
+    )
 
+    const hasDivisionSelected = Boolean(divisionFilter && divisionFilter !== "Semua Divisi")
     let source = costDepts
-    if (divisionFilter && divisionFilter !== "Semua Divisi") {
+    if (hasDivisionSelected) {
       const cleanDiv = divisionFilter.split("(")[0].trim().toUpperCase()
       source = costDepts.filter((d: CostBreakdownItem) => (d.parentDivision || "").toUpperCase() === cleanDiv)
     }
@@ -304,11 +374,13 @@ export const DashboardPage: React.FC = () => {
       source.forEach((d: CostBreakdownItem) => {
         list.push({ name: d.name, count: d.headcount, parentDivision: d.parentDivision })
       })
-    } else {
+    } else if (!hasDivisionSelected) {
       const demoDepts = dashboardResponse?.summary?.demographics?.distribution?.byDepartment || {}
       if (Object.keys(demoDepts).length > 0) {
         Object.entries(demoDepts).forEach(([name, count]) => {
-          list.push({ name, count: Number(count) })
+          if (name.toUpperCase() !== "UNCATEGORIZED") {
+            list.push({ name, count: Number(count) })
+          }
         })
       } else if (departmentsData && departmentsData.length > 0) {
         departmentsData.forEach((d: Department) => {
@@ -319,11 +391,11 @@ export const DashboardPage: React.FC = () => {
     return list
   }, [dashboardResponse, divisionFilter, departmentsData])
 
-  const isAnyFilterActive =
-    divisionFilter !== "Semua Divisi" ||
-    departmentFilter !== "Semua Departemen" ||
-    storeTypeFilter !== "Semua Tipe Store" ||
-    regionalFilter !== "Semua Area (Barat & Timur)"
+  const regionalComparison = dashboardResponse?.storePerformance?.regionalComparison as
+    | Record<string, { storeCount?: number }>
+    | undefined
+  const baratStoreCount = regionalComparison?.BARAT?.storeCount
+  const timurStoreCount = regionalComparison?.TIMUR?.storeCount
 
   const handleResetFilters = () => {
     setDivisionFilter("Semua Divisi")
@@ -492,7 +564,11 @@ export const DashboardPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedScope("hq")}
+              onClick={() => {
+                setSelectedScope("hq")
+                setStoreTypeFilter("Semua Tipe Store")
+                setRegionalFilter("Semua Area (Barat & Timur)")
+              }}
               className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${selectedScope === "hq"
                 ? "bg-white text-slate-900 shadow-xs font-bold"
                 : "text-slate-600 hover:text-slate-900 font-medium"
@@ -502,7 +578,11 @@ export const DashboardPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedScope("store")}
+              onClick={() => {
+                setSelectedScope("store")
+                setDivisionFilter("Semua Divisi")
+                setDepartmentFilter("Semua Departemen")
+              }}
               className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${selectedScope === "store"
                 ? "bg-white text-slate-900 shadow-xs font-bold"
                 : "text-slate-600 hover:text-slate-900 font-medium"
@@ -594,12 +674,22 @@ export const DashboardPage: React.FC = () => {
               DIVISI HQ
             </label>
             <select
-              value={divisionFilter}
+              value={isHqFilterDisabled ? "Semua Divisi" : divisionFilter}
+              disabled={isHqFilterDisabled}
               onChange={(e) => {
-                setDivisionFilter(e.target.value)
+                const val = e.target.value
+                setDivisionFilter(val)
                 setDepartmentFilter("Semua Departemen")
+                if (val !== "Semua Divisi") {
+                  setStoreTypeFilter("Semua Tipe Store")
+                  setRegionalFilter("Semua Area (Barat & Timur)")
+                }
               }}
-              className="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 cursor-pointer"
+              className={`w-full px-3 py-2 text-sm font-medium border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 ${
+                isHqFilterDisabled
+                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-slate-50 text-slate-800 cursor-pointer"
+              }`}
             >
               <option value="Semua Divisi">Semua Divisi</option>
               {availableDivisions.map((d) => (
@@ -615,9 +705,21 @@ export const DashboardPage: React.FC = () => {
               DEPARTEMEN HQ
             </label>
             <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 cursor-pointer"
+              value={isHqFilterDisabled ? "Semua Departemen" : departmentFilter}
+              disabled={isHqFilterDisabled}
+              onChange={(e) => {
+                const val = e.target.value
+                setDepartmentFilter(val)
+                if (val !== "Semua Departemen") {
+                  setStoreTypeFilter("Semua Tipe Store")
+                  setRegionalFilter("Semua Area (Barat & Timur)")
+                }
+              }}
+              className={`w-full px-3 py-2 text-sm font-medium border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 ${
+                isHqFilterDisabled
+                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-slate-50 text-slate-800 cursor-pointer"
+              }`}
             >
               <option value="Semua Departemen">Semua Departemen</option>
               {availableDepartments.map((d) => (
@@ -633,9 +735,21 @@ export const DashboardPage: React.FC = () => {
               TIPE STORE RITEL
             </label>
             <select
-              value={storeTypeFilter}
-              onChange={(e) => setStoreTypeFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 cursor-pointer"
+              value={isStoreFilterDisabled ? "Semua Tipe Store" : storeTypeFilter}
+              disabled={isStoreFilterDisabled}
+              onChange={(e) => {
+                const val = e.target.value
+                setStoreTypeFilter(val)
+                if (val !== "Semua Tipe Store") {
+                  setDivisionFilter("Semua Divisi")
+                  setDepartmentFilter("Semua Departemen")
+                }
+              }}
+              className={`w-full px-3 py-2 text-sm font-medium border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 ${
+                isStoreFilterDisabled
+                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-slate-50 text-slate-800 cursor-pointer"
+              }`}
             >
               <option value="Semua Tipe Store">Semua Tipe Store</option>
               <option value="Family Store (FS)">Family Store (FS)</option>
@@ -649,16 +763,39 @@ export const DashboardPage: React.FC = () => {
               AREA REGIONAL STORE
             </label>
             <select
-              value={regionalFilter}
-              onChange={(e) => setRegionalFilter(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 cursor-pointer"
+              value={isStoreFilterDisabled ? "Semua Area (Barat & Timur)" : regionalFilter}
+              disabled={isStoreFilterDisabled}
+              onChange={(e) => {
+                const val = e.target.value
+                setRegionalFilter(val)
+                if (val !== "Semua Area (Barat & Timur)") {
+                  setDivisionFilter("Semua Divisi")
+                  setDepartmentFilter("Semua Departemen")
+                }
+              }}
+              className={`w-full px-3 py-2 text-sm font-medium border border-slate-200 rounded-xl focus:outline-hidden focus:ring-1 focus:ring-red-500 ${
+                isStoreFilterDisabled
+                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "bg-slate-50 text-slate-800 cursor-pointer"
+              }`}
             >
               <option value="Semua Area (Barat & Timur)">Semua Area (Barat & Timur)</option>
-              <option value="Area Regional Barat">Area Regional Barat (35 Store)</option>
-              <option value="Area Regional Timur">Area Regional Timur (6 Store)</option>
+              <option value="Area Regional Barat">
+                Area Regional Barat{baratStoreCount != null ? ` (${baratStoreCount} Store)` : ""}
+              </option>
+              <option value="Area Regional Timur">
+                Area Regional Timur{timurStoreCount != null ? ` (${timurStoreCount} Store)` : ""}
+              </option>
             </select>
           </div>
         </div>
+        {(isHqFilterDisabled || isStoreFilterDisabled) && (
+          <p className="text-[11px] text-slate-500 font-medium">
+            {isHqFilterDisabled
+              ? "Filter Divisi & Departemen HQ dinonaktifkan pada skop Store (Ritel)."
+              : "Filter Tipe Store & Area Regional dinonaktifkan pada skop HQ (Pusat)."}
+          </p>
+        )}
       </div>
 
       {showLoading && (
@@ -737,11 +874,13 @@ export const DashboardPage: React.FC = () => {
                 selectedMonth={selectedMonth}
                 selectedMonthName={selectedMonthName}
                 selectedScope={selectedScope}
-                dashboardData={dashboardResponse}
-                divisionFilter={divisionFilter}
-                departmentFilter={departmentFilter}
-                storeTypeFilter={storeTypeFilter}
-                regionalFilter={regionalFilter}
+                dashboardData={visualDashboardData}
+                divisionFilter={effectiveDivision}
+                departmentFilter={effectiveDepartment}
+                storeTypeFilter={effectiveStoreType}
+                regionalFilter={effectiveRegional}
+                isAnyFilterActive={isAnyFilterActive}
+                isFilterLoading={isAnyFilterActive && isVisualFetching}
                 spYearFilter={spYearFilter}
                 onSpYearFilterChange={setSpYearFilter}
                 permissions={modulePermissions}
