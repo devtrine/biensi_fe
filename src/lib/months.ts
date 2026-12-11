@@ -32,7 +32,7 @@ export const MONTH_OPTIONS = MONTH_NAMES_ID.map((name, idx) => {
   const num = idx + 1
   return {
     id: String(num),
-    label: `${String(num).padStart(2, "0")} - ${name}`,
+    label: name,
     name,
   }
 })

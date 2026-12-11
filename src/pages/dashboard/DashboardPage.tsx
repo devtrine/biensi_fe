@@ -26,7 +26,7 @@ import {
   useDepartments,
   useReportingPeriods,
 } from "../../hooks/use-dashboard"
-import { hasPersistedKey, usePersistedState } from "../../hooks/use-persisted-state"
+import { usePersistedState } from "../../hooks/use-persisted-state"
 import { MONTH_OPTIONS } from "../../lib/months"
 import type { CostBreakdownItem } from "../../types/dashboard"
 import type { Department, Division } from "../../types/employee"
@@ -77,9 +77,6 @@ export const DashboardPage: React.FC = () => {
     () => String(new Date().getMonth() + 1),
     (v): v is string => typeof v === "string" && Number(v) >= 1 && Number(v) <= 12
   )
-  const [userManuallyPickedMonth, setUserManuallyPickedMonth] = useState(() =>
-    hasPersistedKey("biensi:filter:dashboard:month")
-  )
   const [selectedScope, setSelectedScope] = usePersistedState<"corporate" | "hq" | "store">(
     "biensi:filter:dashboard:scope",
     "corporate",
@@ -129,8 +126,13 @@ export const DashboardPage: React.FC = () => {
     return set
   }, [reportingPeriods, selectedYear])
 
+  const availableMonthOptions = useMemo(
+    () => MONTH_OPTIONS.filter((m) => availableMonthsSet.has(m.id)),
+    [availableMonthsSet]
+  )
+
   useEffect(() => {
-    if (userManuallyPickedMonth || availableMonthsSet.size === 0) return
+    if (availableMonthsSet.size === 0) return
     if (!availableMonthsSet.has(selectedMonth)) {
       const sorted = Array.from(availableMonthsSet)
         .map(Number)
@@ -139,7 +141,7 @@ export const DashboardPage: React.FC = () => {
         setSelectedMonth(String(sorted[0]))
       }
     }
-  }, [availableMonthsSet, selectedMonth, userManuallyPickedMonth, setSelectedMonth])
+  }, [availableMonthsSet, selectedMonth, setSelectedMonth])
 
   const {
     data: dashboardResponse,
@@ -419,8 +421,8 @@ export const DashboardPage: React.FC = () => {
   }, [])
 
   const selectedMonthObj = MONTH_OPTIONS.find((m) => m.id === selectedMonth)
-  const selectedMonthLabel = selectedMonthObj?.label || `Bulan ${selectedMonth}`
   const selectedMonthName = selectedMonthObj?.name || `Bulan ${selectedMonth}`
+  const selectedMonthLabel = selectedMonthName
 
   const isDashboardForbidden =
     !canViewDashboard || (dashboardError as { response?: { status?: number } } | null)?.response?.status === 403
@@ -479,29 +481,34 @@ export const DashboardPage: React.FC = () => {
 
             {isMonthDropdownOpen && (
               <div className="absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 max-h-64 overflow-y-auto bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40 animate-in fade-in zoom-in-95 duration-100">
-                {MONTH_OPTIONS.map((m) => {
-                  const isSelected = selectedMonth === m.id
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMonth(m.id)
-                        setUserManuallyPickedMonth(true)
-                        setIsMonthDropdownOpen(false)
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-medium transition-colors text-left cursor-pointer ${isSelected
-                        ? "bg-slate-900 text-white font-bold"
-                        : "text-slate-700 hover:bg-slate-50"
-                        }`}
-                    >
-                      <span>{m.label}</span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-white" />
-                      )}
-                    </button>
-                  )
-                })}
+                {availableMonthOptions.length > 0 ? (
+                  availableMonthOptions.map((m) => {
+                    const isSelected = selectedMonth === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedMonth(m.id)
+                          setIsMonthDropdownOpen(false)
+                        }}
+                        className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-medium transition-colors text-left cursor-pointer ${isSelected
+                          ? "bg-slate-900 text-white font-bold"
+                          : "text-slate-700 hover:bg-slate-50"
+                          }`}
+                      >
+                        <span>{m.name}</span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5 text-white" />
+                        )}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <div className="px-3.5 py-2 text-xs text-slate-400">
+                    Belum ada data bulan untuk tahun ini
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -533,7 +540,6 @@ export const DashboardPage: React.FC = () => {
                       if (spYearFilter !== "ALL") {
                         setSpYearFilter(year)
                       }
-                      setUserManuallyPickedMonth(false)
                       setIsYearDropdownOpen(false)
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2 text-sm font-mono transition-colors text-left cursor-pointer ${selectedYear === year
