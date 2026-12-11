@@ -268,7 +268,8 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
     tooltip: {
       theme: 'dark',
       y: {
-        formatter: (val) => (val != null ? `Rp ${val.toFixed(2)} Miliar` : ''),
+        // [FIX] 3 desimal agar presisi sesuai rekap HR
+        formatter: (val) => (val != null ? `Rp ${val.toFixed(3)} Miliar` : ''),
       },
     },
   };
@@ -287,8 +288,9 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
   const varianceNum =
     budgetCostTotal > 0 ? ((actualCostTotal - budgetCostTotal) / budgetCostTotal) * 100 : 0;
   const variancePct = `${varianceNum > 0 ? '+' : ''}${varianceNum.toFixed(1)}`;
-  const totalBudgetDisplay = `Rp ${(budgetCostTotal / 1000000000).toFixed(2)} Miliar`;
-  const totalRunrateDisplay = `Rp ${(actualCostTotal / 1000000000).toFixed(2)} Miliar`;
+  // [FIX] 3 desimal agar presisi sesuai rekap HR
+  const totalBudgetDisplay = `Rp ${(budgetCostTotal / 1000000000).toFixed(3)} Miliar`;
+  const totalRunrateDisplay = `Rp ${(actualCostTotal / 1000000000).toFixed(3)} Miliar`;
   const diffCost = budgetCostTotal - actualCostTotal;
   const savingDisplay =
     diffCost >= 0

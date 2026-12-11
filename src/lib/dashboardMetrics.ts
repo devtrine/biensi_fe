@@ -252,14 +252,15 @@ export function resolveDashboardMetrics(
       const actualCost = corp?.productivity?.actualCost ?? apiProd?.totalActualCost ?? 0
       const hqCost = hq?.productivity?.actualCost || 0
       const storeCost = store?.productivity?.actualCost || 0
+      // [FIX] 3 desimal agar presisi sesuai rekap HR (mis. 3,418 Miliar)
       return {
         ...m,
         totalCorporate: actualCost,
         hq: hqCost,
         store: storeCost,
-        formattedCorporate: actualCost > 0 ? `Rp ${(actualCost / 1000000000).toFixed(2)} Miliar` : "-",
-        formattedHQ: hqCost > 0 ? `Rp ${(hqCost / 1000000000).toFixed(2)} Miliar` : "-",
-        formattedStore: storeCost > 0 ? `Rp ${(storeCost / 1000000000).toFixed(2)} Miliar` : "-",
+        formattedCorporate: actualCost > 0 ? `Rp ${(actualCost / 1000000000).toFixed(3)} Miliar` : "-",
+        formattedHQ: hqCost > 0 ? `Rp ${(hqCost / 1000000000).toFixed(3)} Miliar` : "-",
+        formattedStore: storeCost > 0 ? `Rp ${(storeCost / 1000000000).toFixed(3)} Miliar` : "-",
         status: actualCost > 0 ? "optimal" : "neutral",
         statusLabel: actualCost > 0 ? "Terkendali" : "-",
       }
