@@ -40,11 +40,11 @@ function buildAttendanceStatItems(
   const alpha = formatCountPctOrZero(att?.absentCount, att?.totalEmployees);
 
   return [
-    { key: 'hadir', label: '% Hadir', display: avgDisplay, val: parseAttendancePct(avgDisplay) },
-    { key: 'sakit', label: '% Sakit', display: sick, val: parseAttendancePct(sick) },
-    { key: 'izin', label: '% Izin', display: permit, val: parseAttendancePct(permit) },
-    { key: 'cuti', label: '% Cuti', display: leave, val: parseAttendancePct(leave) },
-    { key: 'alpa', label: '% Alpa', display: alpha, val: parseAttendancePct(alpha) },
+    { key: 'hadir', label: 'Hadir', display: avgDisplay, val: parseAttendancePct(avgDisplay) },
+    { key: 'sakit', label: 'Sakit', display: sick, val: parseAttendancePct(sick) },
+    { key: 'izin', label: 'Izin', display: permit, val: parseAttendancePct(permit) },
+    { key: 'cuti', label: 'Cuti', display: leave, val: parseAttendancePct(leave) },
+    { key: 'alpa', label: 'Alpa', display: alpha, val: parseAttendancePct(alpha) },
   ];
 }
 
@@ -245,8 +245,8 @@ export const AttendanceTrendCard: React.FC<AttendanceTrendCardProps> = ({
   };
 
   const attendanceSeries = [
-    { name: `% Kehadiran HQ (${avgAttendanceHq})`, data: attendanceHq },
-    { name: `% Kehadiran Store (${avgAttendanceStore})`, data: attendanceStore },
+    { name: `Kehadiran HQ (${avgAttendanceHq})`, data: attendanceHq },
+    { name: `Kehadiran Store (${avgAttendanceStore})`, data: attendanceStore },
   ];
 
   const hqStatItems = buildAttendanceStatItems(activeHqAtt, avgAttendanceHq);
@@ -261,7 +261,7 @@ export const AttendanceTrendCard: React.FC<AttendanceTrendCardProps> = ({
           <div className="flex items-center gap-2">
             <CalendarCheck className="w-4 h-4 text-blue-600" />
             <h3 className="text-base font-bold text-slate-900 tracking-tight font-heading">
-              Tingkat Kehadiran Bulanan (% Kehadiran HQ vs Store)
+              Tingkat Kehadiran Bulanan (Kehadiran HQ vs Store)
             </h3>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

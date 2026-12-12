@@ -47,7 +47,7 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
     const m = idx + 1;
     const qty = productionByMonth.get(m)?.productionQty || 0;
     if (qty <= 0) return '#E2E8F0';
-    return m === activePeriodMonthNum ? '#7C3AED' : '#A78BFA';
+    return m === activePeriodMonthNum ? '#0F172A' : '#C8102E';
   });
 
   const filledProductionMonths = productionItems.length;
@@ -130,7 +130,7 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <Factory className="w-4 h-4 text-purple-600" />
+              <Factory className="w-4 h-4 text-slate-700" />
               <h3 className="text-base font-bold text-slate-900 tracking-tight font-heading">
                 Tren Realisasi Jumlah Produksi ({selectedYear})
               </h3>
@@ -141,7 +141,7 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
                   Agregat Corporate
                 </span>
               )}
-              <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 font-bold border border-purple-200">
+              <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold border border-slate-200/80">
                 {filledProductionMonths}/12 Bulan • Total: {totalProductionYear.toLocaleString('id-ID')} Unit
               </span>
             </div>
@@ -167,11 +167,11 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
               {totalProductionYear.toLocaleString('id-ID')} Unit
             </span>
           </div>
-          <div className="bg-slate-50 p-2.5 rounded-xl text-center">
-            <span className="text-xs text-slate-500 uppercase font-semibold block mb-0.5">
+          <div className="bg-red-50/60 border border-red-100 p-2.5 rounded-xl text-center">
+            <span className="text-xs text-slate-900 uppercase font-bold block mb-0.5">
               Rata-rata / Bulan
             </span>
-            <span className="text-base font-bold font-mono text-purple-700 tabular-nums">
+            <span className="text-base font-bold font-mono text-[#C8102E] tabular-nums">
               {avgProductionPerMonth.toLocaleString('id-ID')} Unit
             </span>
           </div>
@@ -192,7 +192,7 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
             <div className="flex items-center gap-2">
-              <Factory className="w-4 h-4 text-purple-600" />
+              <Factory className="w-4 h-4 text-slate-700" />
               <h3 className="text-base font-bold text-slate-900 tracking-tight font-heading">
                 Data Realisasi Jumlah Produksi ({selectedYear})
               </h3>
@@ -220,14 +220,14 @@ export const ProductionTrendSection: React.FC<ProductionTrendSectionProps> = ({
                         key={item.id || item.month}
                         className={
                           isActiveMonth
-                            ? 'bg-purple-50/70'
+                            ? 'bg-red-50/60'
                             : 'hover:bg-slate-50/80 transition-colors'
                         }
                       >
                         <td className="py-2.5 px-3 font-medium text-slate-900 whitespace-nowrap">
                           <span>{MONTH_NAMES_ID[item.month - 1] || `Bulan ${item.month}`}</span>
                           {isActiveMonth && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-600 text-white">
+                            <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#C8102E] text-white">
                               Aktif
                             </span>
                           )}

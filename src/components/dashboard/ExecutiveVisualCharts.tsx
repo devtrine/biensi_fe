@@ -383,7 +383,7 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
       {
         opposite: true,
         title: {
-          text: '% Labour Cost vs Sales',
+          text: 'Labour Cost vs Sales',
           style: { color: '#16A34A', fontSize: '12px' },
         },
         labels: {
@@ -407,7 +407,7 @@ export const ExecutiveVisualCharts: React.FC<ExecutiveVisualChartsProps> = ({
       data: salesMiliarData,
     },
     {
-      name: '% Gaji vs Sales (Ratio)',
+      name: 'Gaji vs Sales (Ratio)',
       type: 'line',
       data: payrollRatioData,
     },

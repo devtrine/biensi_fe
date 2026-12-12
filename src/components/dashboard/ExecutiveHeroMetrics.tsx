@@ -200,7 +200,7 @@ export const ExecutiveHeroMetrics: React.FC<ExecutiveHeroMetricsProps> = ({
 
         <div className="pt-3.5 mt-4 border-t border-slate-800/80 grid grid-cols-2 gap-2.5">
           <div className="bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800/50">
-            <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">% GAJI VS SALES</span>
+            <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider mb-0.5">GAJI VS SALES</span>
             <span className="text-base font-bold font-mono text-emerald-400 tabular-nums flex items-center gap-1.5">
               {labourCostRatioDisplay}% <span className="text-xs text-slate-400 font-normal">(&lt; 10%)</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-400 inline shrink-0" />
